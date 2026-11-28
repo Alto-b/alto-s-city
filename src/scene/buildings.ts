@@ -25,6 +25,10 @@ export interface BuiltBuilding {
   item: Item;
   /** World-space footprints, used for collision and proximity. */
   boxes: Box[];
+  /** Walkable rooms (world AABBs) that show their own info card while you stand inside. */
+  zones?: { id: string; box: Box }[];
+  /** Overall interior footprint: inside it the nearest zone's card is shown, outside it the building's own card. */
+  inside?: Box;
 }
 
 export interface WindowInstance {
