@@ -26,11 +26,6 @@ function part(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mate
   return m;
 }
 
-/** A wheel: cylinder whose axis runs along x. */
-function wheel(parent: THREE.Object3D, r: number, w: number, x: number, z: number): void {
-  const m = part(parent, cyl, lambert(0x111114), [r, w, r], [x, r, z]);
-  m.rotation.z = Math.PI / 2;
-}
 
 /** A slanted strip between two side-profile points (used for pillars). */
 function strut(parent: THREE.Object3D, mat: THREE.Material, a: [number, number], b: [number, number], x: number, thick: number): void {
@@ -315,6 +310,12 @@ function wheelArch(cz: number, R = 0.405, CY = 0.335, yb = 0.26): [number, numbe
  */
 export function skodaVrs(): THREE.Group {
   const g = new THREE.Group();
+  // Real size: 4507 x 1731 x 1431 mm, wheelbase 2512, ground clearance 134. The model is built a little long/tall and
+  // scaled down; axle positions are pre-divided so the wheelbase lands exactly on 2.512 after scaling.
+  const SZ = 0.957;
+  const SY = 0.959;
+  const FA = 1.4 / SZ;
+  const RA = -1.11 / SZ;
   const W = 1.73;
   const red = lambert(0xc8191c);
   const black = lambert(0x0f0f12);
@@ -323,16 +324,16 @@ export function skodaVrs(): THREE.Group {
 
   // Lower body.
   const lower: [number, number][] = [
-    [-2.2, 0.26], [-2.27, 0.4], [-2.285, 0.62], [-2.25, 0.86], [-2.16, 0.97], [-1.9, 1.0],
-    [0.9, 1.0], [1.5, 0.96], [1.95, 0.86], [2.17, 0.77], [2.27, 0.66], [2.29, 0.5], [2.27, 0.34], [2.2, 0.26],
-    ...wheelArch(1.4),
-    ...wheelArch(-1.11),
+    [-2.2, 0.19], [-2.27, 0.4], [-2.285, 0.62], [-2.25, 0.86], [-2.16, 0.97], [-1.9, 1.0],
+    [0.9, 1.0], [1.5, 0.96], [1.95, 0.86], [2.17, 0.77], [2.27, 0.66], [2.29, 0.5], [2.27, 0.34], [2.2, 0.19],
+    ...wheelArch(FA, 0.405, 0.335, 0.19),
+    ...wheelArch(RA, 0.405, 0.335, 0.19),
   ];
   const taper = (z: number) => (z > 1.6 ? 1 - 0.1 * smooth((z - 1.6) / 0.75) : z < -1.6 ? 1 - 0.08 * smooth((-z - 1.6) / 0.75) : 1);
   g.add(new THREE.Mesh(body(lower, W, (v) => { v.x *= taper(v.z); }), red));
 
   // Black wheel wells so the arch cut-outs read as depth.
-  for (const wz of [1.4, -1.11]) {
+  for (const wz of [FA, RA]) {
     const well = part(g, cyl, black, [0.41, W - 0.2, 0.41], [0, 0.335, wz]);
     well.rotation.z = Math.PI / 2;
   }
@@ -359,9 +360,9 @@ export function skodaVrs(): THREE.Group {
 
   // Wheels.
   for (const sx of [-1, 1]) {
-    for (const wz of [1.4, -1.11]) {
+    for (const wz of [FA, RA]) {
       alloy(g, sx * (W / 2 - 0.05), wz);
-      archLip(g, red, sx, sx * (W / 2 - 0.012), wz); // arch lip in body colour
+      archLip(g, red, sx, sx * (W / 2 - 0.012), wz, 0.335, 0.4, 0.47, 0.19); // arch lip in body colour
     }
   }
 
@@ -426,6 +427,7 @@ export function skodaVrs(): THREE.Group {
     part(g, box, red, [0.04, 0.2, 0.3], [sx * 0.78, 1.12, -2.05]);
     part(g, box, red, [0.05, 0.16, 0.12], [sx * 0.4, 1.08, -2.04]);
   }
+  g.scale.set(1, SY, SZ);
   return g;
 }
 
@@ -683,6 +685,10 @@ function swiftLetters(): THREE.MeshBasicMaterial {
  */
 export function swift(): THREE.Group {
   const g = new THREE.Group();
+  // Real size: 3760 x 1690 x 1530 mm, wheelbase 2390, ground clearance 170 (axles pre-divided by SZ).
+  const SZ = 0.977;
+  const FA = 1.197;
+  const RA = -1.249;
   const W = 1.69;
   const R = 0.3; // tyre radius
   // Pearl white: bright body with a faint warm tint, self-lit enough to stay white in the garage.
@@ -692,14 +698,14 @@ export function swift(): THREE.Group {
   const chrome = lambert(0xb9bcc6);
 
   const lower: [number, number][] = [
-    [-1.78, 0.26], [-1.85, 0.42], [-1.865, 0.64], [-1.84, 0.88], [-1.78, 0.98],
-    [0.7, 0.98], [1.3, 0.95], [1.7, 0.9], [1.84, 0.84], [1.88, 0.7], [1.885, 0.55], [1.87, 0.4], [1.8, 0.26],
-    ...wheelArch(1.15, 0.355, R, 0.24),
-    ...wheelArch(-1.21, 0.355, R, 0.24),
+    [-1.78, 0.22], [-1.85, 0.42], [-1.865, 0.64], [-1.84, 0.88], [-1.78, 0.98],
+    [0.7, 0.98], [1.3, 0.95], [1.7, 0.9], [1.84, 0.84], [1.88, 0.7], [1.885, 0.55], [1.87, 0.4], [1.8, 0.22],
+    ...wheelArch(FA, 0.355, R, 0.2),
+    ...wheelArch(RA, 0.355, R, 0.2),
   ];
   const taper = (z: number) => (z > 1.2 ? 1 - 0.07 * smooth((z - 1.2) / 0.7) : z < -1.2 ? 1 - 0.06 * smooth((-z - 1.2) / 0.65) : 1);
   g.add(new THREE.Mesh(body(lower, W, (v) => { v.x *= taper(v.z); }), pearl));
-  for (const wz of [1.15, -1.21]) {
+  for (const wz of [FA, RA]) {
     const well = part(g, cyl, black, [0.36, W - 0.2, 0.36], [0, R, wz]);
     well.rotation.z = Math.PI / 2;
   }
@@ -724,13 +730,13 @@ export function swift(): THREE.Group {
     strut(g, pearl, [-1.45, 1.4], [-1.8, 0.98], x, 0.1); // C pillar
     part(g, box, black, [0.05, 0.48, 0.08], [x, 1.22, -0.4]); // B pillar
     part(g, box, pearl, [0.13, 0.11, 0.2], [sx * (W / 2 + 0.07), 1.04, 0.65]); // mirror
-    for (const lz of [0.62, -0.4, -0.98]) part(g, box, black, [0.012, 0.6, 0.014], [sx * (W / 2 + 0.002), 0.66, lz]);
-    for (const hz of [0.2, -0.72]) part(g, box, lambert(0xcfd1d6), [0.02, 0.035, 0.15], [sx * (W / 2 + 0.004), 0.9, hz]);
+    for (const lz of [0.62, -0.4, -0.85]) part(g, box, black, [0.012, 0.6, 0.014], [sx * (W / 2 + 0.002), 0.66, lz]);
+    for (const hz of [0.2, -0.65]) part(g, box, lambert(0xcfd1d6), [0.02, 0.035, 0.15], [sx * (W / 2 + 0.004), 0.9, hz]);
     part(g, box, black, [0.04, 0.07, 1.9], [sx * (W / 2 - 0.005), 0.3, -0.03]); // sill trim
   }
 
   for (const sx of [-1, 1]) {
-    for (const wz of [1.15, -1.21]) {
+    for (const wz of [FA, RA]) {
       alloy(g, sx * (W / 2 - 0.05), wz, { r: R, width: 0.185, kind: 'twin5' });
     }
   }
@@ -764,48 +770,9 @@ export function swift(): THREE.Group {
   g.add(rl);
   const pipe = part(g, cyl, chrome, [0.035, 0.18, 0.035], [0.3, 0.27, -1.89]);
   pipe.rotation.x = Math.PI / 2;
+  g.scale.set(1, 1, SZ);
   return g;
 }
-
-interface BikeOpts {
-  color: number;
-  accent: number;
-  wheelR: number;
-  wheelbase: number;
-  seatH: number;
-  screen?: boolean;
-}
-
-/** Low-poly motorcycle, nose toward +z, leaning slightly on its side stand. */
-function bike(o: BikeOpts): THREE.Group {
-  const g = new THREE.Group();
-  const inner = new THREE.Group();
-  g.add(inner);
-  const { wheelR: r, wheelbase: wb, seatH: sh } = o;
-  wheel(inner, r, 0.16, 0, wb / 2);
-  wheel(inner, r, 0.2, 0, -wb / 2);
-  part(inner, box, lambert(0x2b2d33), [0.3, 0.4, wb * 0.5], [0, r + 0.28, -0.05]); // engine / frame
-  part(inner, box, lambert(o.color), [0.36, 0.3, 0.62], [0, sh - 0.02, wb * 0.12]); // tank
-  part(inner, box, lambert(0x141418), [0.3, 0.12, 0.7], [0, sh + 0.12, -wb * 0.15]); // seat
-  part(inner, box, lambert(o.color), [0.28, 0.2, 0.45], [0, sh + 0.16, -wb * 0.36]); // tail
-  const fork = part(inner, box, lambert(0xb9bcc6), [0.07, r * 2.2, 0.07], [0, r + 0.5, wb / 2 - 0.05]);
-  fork.rotation.x = 0.3;
-  part(inner, box, lambert(0x1a1a1f), [0.72, 0.05, 0.05], [0, sh + 0.45, wb / 2 - 0.22]); // handlebar
-  part(inner, box, basic(0xfff1c0), [0.22, 0.2, 0.1], [0, sh + 0.33, wb / 2 + 0.04]); // headlight
-  part(inner, box, lambert(o.accent), [0.4, 0.1, 0.5], [0, r + 0.1, wb / 2 - 0.05]); // front mudguard
-  const pipe = part(inner, cyl, lambert(0xa9adb8), [0.06, 0.8, 0.06], [0.2, r + 0.22, -wb * 0.25]);
-  pipe.rotation.x = Math.PI / 2;
-  if (o.screen) {
-    const s = part(inner, box, lambert(0x2a3a4a), [0.4, 0.45, 0.04], [0, sh + 0.7, wb / 2 - 0.05]);
-    s.rotation.x = -0.35;
-    part(inner, box, lambert(o.color), [0.5, 0.3, 0.35], [0, sh + 0.28, wb / 2 - 0.1]); // fairing
-  }
-  inner.rotation.z = 0.1;
-  return g;
-}
-
-/** Yamaha FZ25: naked streetfighter. */
-export const yamahaFz25 = () => bike({ color: 0x1b5fc2, accent: 0x111111, wheelR: 0.32, wheelbase: 1.36, seatH: 0.78 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // KTM 390 Adventure (2023): orange + teal-blue, tall screen and beak, trellis frame, spoked wheels, side exhaust.
@@ -840,9 +807,9 @@ function knobbyTread(): THREE.MeshLambertMaterial {
 }
 
 const bikeWheelFaces = new Map<string, THREE.MeshBasicMaterial>();
-/** Wire-style spokes on a black rim with a drilled brake disc (front: large disc, rear: smaller). */
-function spokedFace(disc: number): THREE.MeshBasicMaterial {
-  const key = String(disc);
+/** Spoked wheel face with a drilled brake disc (front: large disc, rear: smaller). 'wire' = crossed wire spokes, 'alloy' = 10 tapered cast spokes. */
+function spokedFace(disc: number, style: 'wire' | 'alloy' = 'wire'): THREE.MeshBasicMaterial {
+  const key = `${disc}-${style}`;
   const cached = bikeWheelFaces.get(key);
   if (cached) return cached;
   const S = 512;
@@ -852,16 +819,39 @@ function spokedFace(disc: number): THREE.MeshBasicMaterial {
   const cx = S / 2;
   const polar = (a: number, r: number): [number, number] => [cx + Math.cos(a) * r, cx + Math.sin(a) * r];
   // spokes
-  g.strokeStyle = '#2b2d33';
-  g.lineWidth = 7;
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const [x0, y0] = polar(a, 44);
-    const [x1, y1] = polar(a + 0.22 * (i % 2 ? 1 : -1), 214);
-    g.beginPath();
-    g.moveTo(x0, y0);
-    g.lineTo(x1, y1);
-    g.stroke();
+  if (style === 'wire') {
+    g.strokeStyle = '#2b2d33';
+    g.lineWidth = 7;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const [x0, y0] = polar(a, 44);
+      const [x1, y1] = polar(a + 0.22 * (i % 2 ? 1 : -1), 214);
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      g.stroke();
+    }
+  } else {
+    // 10 cast spokes, wide at the hub and slimmer at the rim, in gloss black with a light edge
+    for (const [grow, col] of [[3, '#5a5e68'], [0, '#14151a']] as [number, string][]) {
+      g.fillStyle = col;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const nx = -Math.sin(a);
+        const ny = Math.cos(a);
+        const [hx, hy] = polar(a, 46);
+        const [rx, ry] = polar(a, 216);
+        const hw = 15 + grow;
+        const rw = 7 + grow;
+        g.beginPath();
+        g.moveTo(hx + nx * hw, hy + ny * hw);
+        g.lineTo(rx + nx * rw, ry + ny * rw);
+        g.lineTo(rx - nx * rw, ry - ny * rw);
+        g.lineTo(hx - nx * hw, hy - ny * hw);
+        g.closePath();
+        g.fill();
+      }
+    }
   }
   // brake disc (silver ring with drilled holes)
   const dr = 230 * disc;
@@ -900,17 +890,17 @@ function spokedFace(disc: number): THREE.MeshBasicMaterial {
 }
 
 /** Spoked wheel + knobby tyre. `z` is the axle position. */
-function spokedWheel(parent: THREE.Object3D, z: number, r: number, width: number, disc: number): void {
+function spokedWheel(parent: THREE.Object3D, z: number, r: number, width: number, disc: number, o: { road?: boolean; face?: 'wire' | 'alloy' } = {}): void {
   const g = new THREE.Group();
   g.position.set(0, r, z);
   g.rotation.z = Math.PI / 2; // axle along x
   parent.add(g);
-  const tyre = new THREE.Mesh(cyl, [knobbyTread(), lambert(0x141518), lambert(0x141518)]);
+  const tyre = new THREE.Mesh(cyl, [o.road ? lambert(0x141518) : knobbyTread(), lambert(0x141518), lambert(0x141518)]);
   tyre.scale.set(r, width, r);
   g.add(tyre);
   part(g, cyl, lambert(0x0e0f12), [r * 0.72, width * 0.98, r * 0.72], [0, 0, 0]); // dark barrel behind the spokes
   for (const side of [1, -1]) {
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.72, 40), spokedFace(disc));
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.72, 40), spokedFace(disc, o.face ?? 'wire'));
     face.rotation.x = side * -Math.PI / 2;
     face.position.y = side * (width / 2 + 0.003);
     g.add(face);
@@ -1022,10 +1012,10 @@ export function ktm390Adv(): THREE.Group {
   tube(g, black, [0.4, 0.9], [0.6, 0.7], 0.0, 0.02); // fender stay
 
   // Cockpit: bars set behind the head, big hand guards, TFT, windscreen.
-  const bar = part(g, cyl, black, [0.012, 0.74, 0.012], [0, 1.1, 0.24]);
+  const bar = part(g, cyl, black, [0.012, 0.84, 0.012], [0, 1.1, 0.24]);
   bar.rotation.z = Math.PI / 2;
   for (const sx of [-1, 1]) {
-    const guard = part(g, box, black, [0.03, 0.12, 0.24], [sx * 0.375, 1.12, 0.26]);
+    const guard = part(g, box, black, [0.03, 0.12, 0.24], [sx * 0.43, 1.12, 0.26]);
     guard.rotation.z = sx * 0.22;
     tube(g, black, [0.24, 1.1], [0.34, 1.02], sx * 0.2, 0.012); // clip-on bar stub
   }
@@ -1033,7 +1023,7 @@ export function ktm390Adv(): THREE.Group {
   tft.rotation.x = 0.55;
   const screenFace = part(g, box, basic(0x123a55), [0.12, 0.065, 0.005], [0, 1.122, 0.3125]);
   screenFace.rotation.x = 0.55;
-  const windscreen = part(g, box, new THREE.MeshBasicMaterial({ color: 0x8fa0ae, transparent: true, opacity: 0.45 }), [0.3, 0.32, 0.012], [0, 1.145, 0.52]);
+  const windscreen = part(g, box, new THREE.MeshBasicMaterial({ color: 0x8fa0ae, transparent: true, opacity: 0.45 }), [0.3, 0.46, 0.012], [0, 1.215, 0.5]);
   windscreen.rotation.x = -0.675;
 
   // Beak / nose fairing with the vertical LED headlamp.
@@ -1061,17 +1051,17 @@ export function ktm390Adv(): THREE.Group {
     part(g, box, black, [0.04, 0.03, 0.12], [sx * 0.19, 0.36, -0.12]); // footpeg
   }
   part(g, box, black, [0.32, 0.02, 0.28], [0, 0.985, -0.82]); // luggage rack
-  const plate = part(g, box, black, [0.18, 0.2, 0.02], [0, 0.64, -0.94]);
+  const plate = part(g, box, black, [0.18, 0.2, 0.02], [0, 0.64, -1.07]);
   plate.rotation.x = 0.3;
-  part(g, box, basic(0xb81c1c), [0.1, 0.025, 0.02], [0, 0.78, -0.92]);
-  for (const sx of [-1, 1]) part(g, box, basic(0xffb020), [0.04, 0.03, 0.03], [sx * 0.14, 0.72, -0.92]);
+  part(g, box, basic(0xb81c1c), [0.1, 0.025, 0.02], [0, 0.78, -1.05]);
+  for (const sx of [-1, 1]) part(g, box, basic(0xffb020), [0.04, 0.03, 0.03], [sx * 0.14, 0.72, -1.05]);
 
   // Engine, radiator, skid plate, frame, swingarm, shock.
   part(g, box, lambert(0x34373d), [0.26, 0.32, 0.42], [0, 0.4, 0.03]);
   part(g, box, lambert(0x2f3238), [0.2, 0.25, 0.22], [0, 0.62, 0.08]);
   part(g, box, black, [0.26, 0.28, 0.05], [0, 0.58, 0.44]); // radiator
   part(g, cyl, basic(0x2a8f86), [0.085, 0.01, 0.085], [-0.135, 0.38, 0.0]).rotation.z = Math.PI / 2; // clutch cover mark
-  part(g, box, silver, [0.22, 0.04, 0.5], [0, 0.2, 0.13]); // skid plate
+  part(g, box, silver, [0.22, 0.04, 0.5], [0, 0.22, 0.13]); // skid plate (200 mm clearance)
   for (const sx of [-1, 1]) {
     const x = sx * 0.11;
     tube(g, black, [0.34, 0.95], [-0.2, 0.6], x, 0.016);
@@ -1088,5 +1078,218 @@ export function ktm390Adv(): THREE.Group {
   const cap = part(g, cyl, black, [0.077, 0.025, 0.077], [-0.19, 0.447, -0.795]);
   cap.rotation.x = Math.PI / 2 - 0.3;
   tube(g, black, [0.25, 0.25], [-0.4, 0.36], -0.15, 0.025);
+  return root;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Yamaha FZ25: gloss-black naked street bike. Same bike frame as the KTM: nose +z, wheel centres at z = +/-0.68.
+// ---------------------------------------------------------------------------------------------------------------
+
+const glossCache = new Map<number, THREE.MeshPhongMaterial>();
+/** Gloss paint: dark body colour with a strong specular highlight. */
+function gloss(color: number): THREE.MeshPhongMaterial {
+  const cached = glossCache.get(color);
+  if (cached) return cached;
+  const m = new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 70, emissive: 0x15161c });
+  glossCache.set(color, m);
+  return m;
+}
+
+/** Vertical "YAMAHA" lettering for the fork legs. */
+function forkLetters(): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#e8eaee';
+  g.font = '800 34px system-ui, -apple-system, "Segoe UI", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.translate(32, 128);
+  g.rotate(-Math.PI / 2);
+  g.fillText('YAMAHA', 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide });
+}
+
+/** Angular LED headlamp of the FZ25: dark housing, clear lens, light slit. */
+function fzHeadlamp(): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#101216';
+  g.beginPath();
+  g.moveTo(10, 40);
+  g.lineTo(246, 8);
+  g.lineTo(246, 100);
+  g.lineTo(150, 122);
+  g.lineTo(10, 110);
+  g.closePath();
+  g.fill();
+  const lens = g.createLinearGradient(0, 20, 256, 110);
+  lens.addColorStop(0, '#e8f2fb');
+  lens.addColorStop(1, '#8fa8c0');
+  g.fillStyle = lens;
+  g.beginPath();
+  g.moveTo(26, 48);
+  g.lineTo(232, 22);
+  g.lineTo(232, 92);
+  g.lineTo(148, 108);
+  g.lineTo(26, 98);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(60, 54);
+  g.lineTo(210, 34);
+  g.lineTo(210, 52);
+  g.lineTo(60, 72);
+  g.closePath();
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true });
+}
+
+/** Soft white reflection streak that sells the gloss paint on a flat panel. */
+function glossStreak(): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0, 'rgba(210,225,245,0)');
+  grad.addColorStop(0.35, 'rgba(210,225,245,0.5)');
+  grad.addColorStop(0.65, 'rgba(210,225,245,0.18)');
+  grad.addColorStop(1, 'rgba(210,225,245,0)');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(0, 40);
+  g.lineTo(256, 14);
+  g.lineTo(256, 30);
+  g.lineTo(0, 56);
+  g.closePath();
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+}
+
+/** Yamaha FZ25 in gloss black. Proportions follow the side-profile reference. */
+export function yamahaFz25(): THREE.Group {
+  const root = new THREE.Group();
+  const g = new THREE.Group(); // leans onto its left (+x) side stand
+  root.add(g);
+  g.rotation.z = -0.1;
+
+  const paint = gloss(0x08080a);
+  const matte = lambert(0x16171b);
+  const dark = lambert(0x2b2d33);
+  const engine = lambert(0x34373d);
+  const silver = new THREE.MeshPhongMaterial({ color: 0xb9bcc6, specular: 0xffffff, shininess: 80, emissive: 0x2a2c30 });
+  const F = 0.68;
+  const HEAD: [number, number] = [0.42, 1.03];
+
+  // Wheels: 17" cast 10-spoke alloys, road tyres.
+  spokedWheel(g, F, 0.295, 0.1, 0.6, { road: true, face: 'alloy' });
+  spokedWheel(g, -F, 0.305, 0.14, 0.46, { road: true, face: 'alloy' });
+
+  // Forks with YAMAHA lettering, clamp, gloss fender.
+  for (const sx of [-1, 1]) tube(g, lambert(0x15171c), HEAD, [F, 0.295], sx * 0.1, 0.024);
+  part(g, box, matte, [0.26, 0.05, 0.08], [0, 1.0, HEAD[0]]);
+  const label = new THREE.Group();
+  label.position.set(-0.125, 0.62, 0.52);
+  label.rotation.x = -0.338;
+  const letters = new THREE.Mesh(plane, forkLetters());
+  letters.scale.set(0.035, 0.24, 1);
+  letters.rotation.y = -Math.PI / 2;
+  label.add(letters);
+  g.add(label);
+  const fender = part(g, box, paint, [0.17, 0.03, 0.44], [0, 0.63, 0.66]);
+  fender.rotation.x = -0.12;
+  tube(g, matte, [0.5, 0.78], [0.62, 0.62], 0, 0.02);
+
+  // Cockpit: bars, switchgear, mirrors, amber indicators, cluster.
+  const bar = part(g, cyl, matte, [0.012, 0.8, 0.012], [0, 1.08, 0.3]);
+  bar.rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) {
+    part(g, box, dark, [0.06, 0.04, 0.05], [sx * 0.15, 1.08, 0.3]);
+    tube(g, matte, [0.3, 1.08], [0.36, 1.2], sx * 0.3, 0.007);
+    part(g, box, matte, [0.13, 0.09, 0.015], [sx * 0.3, 1.23, 0.35]).rotation.x = 0.35; // mirror housing
+    part(g, box, new THREE.MeshPhongMaterial({ color: 0x9aa4ae, specular: 0xffffff, shininess: 90 }), [0.1, 0.065, 0.004], [sx * 0.3, 1.23, 0.342]).rotation.x = 0.35;
+    const ind = part(g, box, basic(0xffa820), [0.055, 0.04, 0.05], [sx * 0.2, 0.97, 0.5]); // front indicator
+    ind.rotation.y = sx * 0.4;
+  }
+  part(g, box, matte, [0.16, 0.07, 0.03], [0, 1.09, 0.36]).rotation.x = 0.5;
+
+  // Headlight cowl with the LED lamp on its lower front face.
+  g.add(new THREE.Mesh(body([[0.42, 0.82], [0.43, 1.0], [0.52, 1.04], [0.68, 0.95], [0.7, 0.85], [0.62, 0.78], [0.5, 0.78]], 0.26, (v) => { v.x *= 1 - 0.2 * smooth((v.z - 0.5) / 0.25); }, 0.02), paint));
+  const lamp = new THREE.Mesh(plane, fzHeadlamp());
+  lamp.scale.set(0.2, 0.1, 1);
+  lamp.rotation.x = -0.08;
+  lamp.position.set(0, 0.9, 0.722);
+  g.add(lamp);
+
+  // Tank + side shrouds (one gloss mass), seat, tail.
+  g.add(new THREE.Mesh(body([[-0.1, 0.92], [0.0, 1.01], [0.2, 1.03], [0.38, 0.98], [0.46, 0.9], [0.55, 0.78], [0.56, 0.62], [0.4, 0.56], [0.1, 0.62], [-0.1, 0.72], [-0.2, 0.8]], 0.3, (v) => { v.x *= 1 - 0.28 * smooth((v.z - 0.2) / 0.4); }, 0.025), paint));
+  g.add(new THREE.Mesh(body([[0.0, 0.74], [-0.05, 0.8], [-0.3, 0.795], [-0.45, 0.84], [-0.5, 0.88], [-0.78, 0.9], [-0.8, 0.84], [-0.4, 0.74]], 0.3, (v) => { v.x *= 1 - 0.22 * smooth((-v.z - 0.2) / 0.6); }, 0.02), lambert(0x14151a)));
+  g.add(new THREE.Mesh(body([[-0.1, 0.78], [-0.5, 0.84], [-0.84, 0.84], [-0.82, 0.74], [-0.6, 0.62], [-0.3, 0.55], [-0.1, 0.6]], 0.26, undefined, 0.02), paint));
+  for (const sx of [-1, 1]) {
+    const logo = part(g, cyl, silver, [0.028, 0.008, 0.028], [sx * 0.16, 0.93, 0.08]); // tuning-fork emblem
+    logo.rotation.z = Math.PI / 2;
+    part(g, box, dark, [0.04, 0.03, 0.1], [sx * 0.19, 0.3, -0.12]); // footpeg
+    part(g, box, dark, [0.04, 0.03, 0.1], [sx * 0.19, 0.38, -0.52]); // pillion peg
+  }
+
+  // Gloss reflection streaks along the tank flanks, shroud and tail panel.
+  const streak = glossStreak();
+  for (const sx of [-1, 1]) {
+    for (const [zc, yc, w] of [[0.18, 0.93, 0.5], [0.3, 0.7, 0.44], [-0.45, 0.76, 0.5]] as [number, number, number][]) {
+      const m = new THREE.Mesh(plane, streak);
+      m.scale.set(sx < 0 ? w : -w, w * 0.25, 1);
+      m.rotation.y = (sx < 0 ? -1 : 1) * (Math.PI / 2);
+      m.position.set(sx * (zc < 0 ? 0.138 : 0.157), yc, zc);
+      g.add(m);
+    }
+  }
+
+  // Tail end: LED lamp, plate bracket, indicators, rear hugger.
+  part(g, box, basic(0xb81c1c), [0.2, 0.03, 0.03], [0, 0.845, -0.86]);
+  tube(g, matte, [-0.78, 0.78], [-0.92, 0.66], 0, 0.012);
+  part(g, box, lambert(0xe9e9ee), [0.2, 0.14, 0.01], [0, 0.6, -0.94]).rotation.x = 0.35;
+  for (const sx of [-1, 1]) {
+    tube(g, matte, [-0.88, 0.74], [-0.93, 0.72], sx * 0.1, 0.008);
+    part(g, box, basic(0xffa820), [0.045, 0.04, 0.045], [sx * 0.14, 0.72, -0.94]);
+  }
+  const hugger = part(g, box, paint, [0.16, 0.03, 0.36], [0, 0.56, -0.86]);
+  hugger.rotation.x = 0.45;
+
+  // Engine, cylinder head fins, crank cover, side stand, frame, swingarm, monoshock.
+  part(g, box, engine, [0.24, 0.3, 0.4], [0, 0.44, 0.04]);
+  part(g, box, engine, [0.2, 0.26, 0.22], [0, 0.65, 0.1]);
+  for (let i = 0; i < 5; i++) part(g, box, lambert(0x4a4d55), [0.21, 0.012, 0.23], [0, 0.55 + i * 0.045, 0.1]);
+  part(g, cyl, lambert(0x1c1d22), [0.085, 0.012, 0.085], [-0.125, 0.4, 0.0]).rotation.z = Math.PI / 2; // crank cover
+  const stand = part(g, box, matte, [0.03, 0.42, 0.03], [0.24, 0.19, -0.1]);
+  stand.rotation.z = -0.5;
+  for (const sx of [-1, 1]) {
+    const x = sx * 0.1;
+    tube(g, matte, [0.4, 0.95], [-0.25, 0.62], x, 0.02);
+    tube(g, matte, [0.4, 0.92], [0.4, 0.3], x * 0.9, 0.018);
+    tube(g, matte, [0.4, 0.3], [-0.1, 0.28], x * 0.9, 0.018);
+    tube(g, matte, [-0.2, 0.78], [-0.8, 0.8], x, 0.016);
+    tube(g, matte, [-0.3, 0.45], [-F, 0.305], sx * 0.09, 0.03); // swingarm
+  }
+  tube(g, lambert(0xd9a520), [-0.25, 0.52], [-0.38, 0.78], 0.03, 0.03); // monoshock spring
+
+  // Exhaust: copper header, silver catalyst box, brushed muffler with black tip (right side, -x).
+  tube(g, lambert(0xb87333), [0.28, 0.3], [0.0, 0.18], -0.12, 0.02);
+  tube(g, lambert(0xb87333), [0.0, 0.18], [-0.25, 0.3], -0.12, 0.02);
+  part(g, box, silver, [0.1, 0.08, 0.2], [-0.14, 0.34, -0.12]);
+  const can = part(g, cyl, silver, [0.062, 0.34, 0.062], [-0.17, 0.35, -0.5]);
+  can.rotation.x = Math.PI / 2 - 0.15;
+  const tip = part(g, cyl, lambert(0x101114), [0.064, 0.07, 0.064], [-0.17, 0.375, -0.7]);
+  tip.rotation.x = Math.PI / 2 - 0.15;
   return root;
 }
