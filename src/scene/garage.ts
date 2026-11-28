@@ -1,26 +1,10 @@
 import * as THREE from 'three';
-import type { Item } from '../content';
-import { STREET_HALF, type Box, type BuiltBuilding } from './buildings';
+import { cyl, FONT, lit, tex, unitBox, unitPlane, type Ctx } from './ctx';
 import { ktm390Adv, skodaVrs, swift, yamahaFz25 } from './vehicles';
 
 export const GARAGE_SETBACK = 14; // a little way in from the street (CodeFascia is much further)
 
-const unitBox = new THREE.BoxGeometry(1, 1, 1);
-const unitPlane = new THREE.PlaneGeometry(1, 1);
-const cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Material that keeps interior surfaces readable at night (a lit workshop), without any real lights. */
-const lit = (color: number, k = 0.3) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: k });
-
-function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-function signTexture(): THREE.CanvasTexture {
+function signTexture(text: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 160;
@@ -34,11 +18,16 @@ function signTexture(): THREE.CanvasTexture {
   g.stroke();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `800 104px ${FONT}`;
+  let size = 104;
+  g.font = `800 ${size}px ${FONT}`;
+  while (g.measureText(text).width > 940 && size > 40) {
+    size -= 4;
+    g.font = `800 ${size}px ${FONT}`;
+  }
   g.shadowColor = '#ff7a1a';
   g.shadowBlur = 24;
   g.fillStyle = '#ffd0a0';
-  g.fillText('THE GARAGE', 512, 84);
+  g.fillText(text, 512, 84);
   return tex(c);
 }
 
@@ -121,46 +110,29 @@ function hazardTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-function worldBox(cx: number, cz: number, rotY: number, lx: number, lz: number, hx: number, hz: number): Box {
-  const c = Math.cos(rotY);
-  const s = Math.sin(rotY);
-  const wx = cx + lx * c + lz * s;
-  const wz = cz - lx * s + lz * c;
-  const quarter = Math.abs(Math.sin(rotY)) > 0.5;
-  const ax = quarter ? hz : hx;
-  const az = quarter ? hx : hz;
-  return { minX: wx - ax, maxX: wx + ax, minZ: wz - az, maxZ: wz + az };
+export interface GarageOpts {
+  /** x offset of the garage centre in the shared canonical frame. */
+  ox: number;
+  signText: string;
+  /** Build the garage's right (+x) wall? The home builds the shared wall itself. */
+  rightWall: boolean;
 }
 
+export const GARAGE_W = 30;
+export const GARAGE_D = 16;
+export const GARAGE_H = 8;
+
 /**
- * A walkable open-front garage set back from the street on a concrete apron:
- * roller shutters, workbench and tools, ceiling lights, 2 cars and 2 bikes inside.
+ * A walkable open-front garage: roller shutters, workbench and tools, ceiling lights, 2 cars and 2 bikes inside.
+ * Built into `ctx` (canonical frame, front faces +z) centred at x = ox.
  */
-export function buildGarage(item: Item): BuiltBuilding {
-  const W = 30;
-  const D = 16;
-  const H = 8;
-  const sb = GARAGE_SETBACK;
-  const left = item.side === 'left';
-  const cx = (left ? -1 : 1) * (STREET_HALF + sb + D / 2);
-  const cz = -item.at;
-  const rotY = left ? Math.PI / 2 : -Math.PI / 2;
-
-  const root = new THREE.Group();
-  const g = new THREE.Group(); // canonical frame: front faces +z
-  g.position.set(cx, 0, cz);
-  g.rotation.y = rotY;
-  root.add(g);
-  const boxes: Box[] = [];
-
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, s: [number, number, number], p: [number, number, number]) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.scale.set(...s);
-    m.position.set(...p);
-    g.add(m);
-    return m;
-  };
-  const solid = (lx: number, lz: number, hx: number, hz: number) => boxes.push(worldBox(cx, cz, rotY, lx, lz, hx, hz));
+export function addGarage(ctx: Ctx, o: GarageOpts): void {
+  const W = GARAGE_W;
+  const D = GARAGE_D;
+  const H = GARAGE_H;
+  const { ox } = o;
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, s: [number, number, number], p: [number, number, number]) => ctx.add(geo, mat, s, [p[0] + ox, p[1], p[2]]);
+  const solid = (lx: number, lz: number, hx: number, hz: number) => ctx.solid(lx + ox, lz, hx, hz);
 
   const wallMat = lit(0x56627a, 0.35);
   const darkMat = lit(0x39404d, 0.4);
@@ -170,7 +142,8 @@ export function buildGarage(item: Item): BuiltBuilding {
   add(unitBox, lit(0x4a4a55, 0.3), [W, 0.12, D], [0, 0.06, 0]);
   add(unitBox, wallMat, [W, H, 0.6], [0, H / 2, -D / 2 + 0.3]);
   solid(0, -D / 2 + 0.3, W / 2, 0.3);
-  for (const sx of [-1, 1]) {
+  const sides = o.rightWall ? [-1, 1] : [-1];
+  for (const sx of sides) {
     add(unitBox, wallMat, [0.6, H, D], [sx * (W / 2 - 0.3), H / 2, 0]);
     solid(sx * (W / 2 - 0.3), 0, 0.3, D / 2);
   }
@@ -182,12 +155,12 @@ export function buildGarage(item: Item): BuiltBuilding {
 
   // Rolled-up shutters over each bay.
   for (const sx of [-1, 1]) {
-    const s = add(cyl, new THREE.MeshLambertMaterial({ color: 0x9aa0ab }), [0.5, W / 2 - 1.5, 0.5], [sx * W * 0.25, H - 2.3, D / 2 - 0.6]);
-    s.rotation.z = Math.PI / 2;
+    const sh = add(cyl, new THREE.MeshLambertMaterial({ color: 0x9aa0ab }), [0.5, W / 2 - 1.5, 0.5], [sx * W * 0.25, H - 2.3, D / 2 - 0.6]);
+    sh.rotation.z = Math.PI / 2;
   }
 
   // Signage on the beam.
-  const signMat = new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true });
+  const signMat = new THREE.MeshBasicMaterial({ map: signTexture(o.signText), transparent: true });
   add(unitPlane, signMat, [14, 14 * (160 / 1024), 1], [0, H - 0.9, D / 2 + 0.03]);
 
   // Ceiling light strips (always-on emissive).
@@ -203,36 +176,29 @@ export function buildGarage(item: Item): BuiltBuilding {
   add(unitBox, new THREE.MeshLambertMaterial({ color: 0xc0392b }), [1.2, 0.5, 0.6], [1.5, 1.34, -D / 2 + 1.5]); // toolbox
   for (const [i, c] of [0xc0392b, 0x2e6fbf].entries()) add(cyl, new THREE.MeshLambertMaterial({ color: c }), [0.42, 1.0, 0.42], [W / 2 - 1.6, 0.5, -D / 2 + 1.2 + i * 1.0]);
   solid(W / 2 - 1.6, -D / 2 + 1.7, 0.5, 1.0);
-  for (let i = 0; i < 4; i++) {
-    const t = add(cyl, lambertBlack(), [0.5, 0.22, 0.5], [-W / 2 + 1.8, 0.2 + i * 0.22, -D / 2 + 1.4]);
-    t.rotation.x = 0;
-  }
+  const tyreMat = new THREE.MeshLambertMaterial({ color: 0x15151a });
+  for (let i = 0; i < 4; i++) add(cyl, tyreMat, [0.5, 0.22, 0.5], [-W / 2 + 1.8, 0.2 + i * 0.22, -D / 2 + 1.4]);
   solid(-W / 2 + 1.8, -D / 2 + 1.4, 0.6, 0.6);
 
   // Vehicles: cars in the left bay, bikes in the right, nose out toward the street.
   const park = (obj: THREE.Object3D, lx: number, lz: number, yaw: number, hx: number, hz: number) => {
-    obj.position.set(lx, 0.12, lz);
+    obj.position.set(lx + ox, 0.12, lz);
     obj.rotation.y = yaw;
-    g.add(obj);
+    ctx.g.add(obj);
     solid(lx, lz, hx, hz);
   };
   park(swift(), -10.8, 0.8, 0.08, 0.95, 1.9);
   park(skodaVrs(), -5.2, 0.4, -0.06, 1.0, 2.26);
   park(yamahaFz25(), 5.8, 1.4, 0.35, 0.45, 1.0);
   park(ktm390Adv(), 10.2, 1.0, -0.3, 0.5, 1.08);
-
-  // Apron to the street, hazard-striped kerb and a roadside sign.
-  add(unitBox, new THREE.MeshLambertMaterial({ color: 0x8a8296 }), [W + 4, 0.16, sb], [0, 0.08, D / 2 + sb / 2]);
-  const haz = new THREE.MeshBasicMaterial({ map: hazardTexture() });
-  const hazard = add(unitPlane, haz, [W + 4, 0.7, 1], [0, 0.18, D / 2 + sb - 0.4]);
-  hazard.rotation.x = -Math.PI / 2;
-  add(cyl, darkMat, [0.1, 4.4, 0.1], [-W / 2 - 1.5, 2.2, D / 2 + sb - 1.2]);
-  add(unitPlane, signMat, [6, 6 * (160 / 1024), 1], [-W / 2 - 1.5, 4.3, D / 2 + sb - 1.1]);
-  solid(-W / 2 - 1.5, D / 2 + sb - 1.2, 0.3, 0.3);
-
-  return { group: root, item, boxes };
 }
 
-function lambertBlack(): THREE.MeshLambertMaterial {
-  return new THREE.MeshLambertMaterial({ color: 0x15151a });
+/** Roadside "MODIFIKASI CARTEL" sign on a post, to be placed by the caller (returns the mesh + material). */
+export function garageSignMaterial(text: string): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ map: signTexture(text), transparent: true });
+}
+
+/** Hazard-striped kerb texture material. */
+export function hazardMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ map: hazardTexture() });
 }
