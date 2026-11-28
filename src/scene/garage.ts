@@ -216,10 +216,10 @@ export function buildGarage(item: Item): BuiltBuilding {
     g.add(obj);
     solid(lx, lz, hx, hz);
   };
-  park(swift(), -10.8, 0.8, 0.08, 1.0, 2.0);
-  park(skodaVrs(), -5.2, 0.4, -0.06, 1.05, 2.3);
-  park(yamahaFz25(), 5.8, 1.4, 0.35, 0.5, 1.1);
-  park(ktm390Adv(), 10.2, 1.0, -0.3, 0.5, 1.1);
+  park(swift(), -10.8, 0.8, 0.08, 0.95, 1.9);
+  park(skodaVrs(), -5.2, 0.4, -0.06, 1.0, 2.26);
+  park(yamahaFz25(), 5.8, 1.4, 0.35, 0.45, 1.0);
+  park(ktm390Adv(), 10.2, 1.0, -0.3, 0.5, 1.08);
 
   // Apron to the street, hazard-striped kerb and a roadside sign.
   add(unitBox, new THREE.MeshLambertMaterial({ color: 0x8a8296 }), [W + 4, 0.16, sb], [0, 0.08, D / 2 + sb / 2]);
