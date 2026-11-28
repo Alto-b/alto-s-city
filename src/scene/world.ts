@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { content } from '../content';
-import { branchLampSpots, buildBuilding, buildCampus, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
-import { buildCars, buildGround, buildLamps, buildTrees } from './props';
+import { buildBuilding, buildCampus, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
 import { buildHome } from './home';
+import { boxToWorld, frameMatrix, LOOP_HALF, loopProgress, ROADS } from './layout';
+import { buildPark } from './park';
+import { buildBigGround, buildCornerPieces, buildRoadProps, buildRoadSurface } from './props';
 import { createSky } from './sky';
 
 const EYE_HEIGHT = 1.7;
@@ -17,24 +19,58 @@ export function createWorld(canvas: HTMLCanvasElement) {
   camera.position.set(0, EYE_HEIGHT, 0);
 
   const sky = createSky(scene);
-  const { length, items } = content;
+  const { items } = content;
+  const boxes: Box[] = [];
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0x55432e });
 
-  scene.add(buildGround(length));
-  const campus = items.find((i) => i.style === 'campus');
-  const lamps = buildLamps(length, campus ? branchLampSpots(-campus.at) : []);
-  const trees = buildTrees(length);
-  const passions = content.districts.find((d) => d.id === 'passions')!;
-  const cars = buildCars(length, passions.at - 10, passions.at + 40);
-  scene.add(lamps.group, trees.group, cars.group);
+  scene.add(buildBigGround(), buildCornerPieces(LOOP_HALF));
 
+  // One group per road frame: the road itself, its props, and the buildings placed on it.
+  const frames = new Map<string, THREE.Group>();
+  const frameOf = (id: string): THREE.Group => {
+    let f = frames.get(id);
+    if (!f) {
+      const r = ROADS[id];
+      f = new THREE.Group();
+      f.position.set(r.ox, 0, r.oz);
+      f.rotation.y = r.theta;
+      f.updateMatrixWorld(true);
+      scene.add(f);
+      frames.set(id, f);
+    }
+    return f;
+  };
+  let seed = 11;
+  for (const r of Object.values(ROADS)) {
+    if (r.kind === 'virtual') continue;
+    const f = frameOf(r.id);
+    const spec = { length: r.length, loop: r.kind === 'loop', junction: r.junction };
+    f.add(buildRoadSurface(spec));
+    const props = buildRoadProps(spec, bulbMat, seed++);
+    f.add(props.group);
+    boxes.push(...props.boxes.map((b) => boxToWorld(r, b)));
+  }
+
+  // Park (grass, fountain, café, gate) in world space.
+  const park = buildPark(bulbMat);
+  scene.add(park.group);
+  boxes.push(...park.boxes);
+
+  // Buildings: built in street-local space, then framed onto their road; collision data is converted to world space.
   const windowInstances: WindowInstance[] = [];
   const buildings: BuiltBuilding[] = items.map((item, i) => {
-    if (item.style === 'campus') return buildCampus(item, i, windowInstances);
-    if (item.style === 'home') return buildHome(item);
-    return buildBuilding(item, i, windowInstances);
+    const road = ROADS[item.road];
+    const local: WindowInstance[] = [];
+    const b = item.style === 'campus' ? buildCampus(item, i, local) : item.style === 'home' ? buildHome(item) : buildBuilding(item, i, local);
+    frameOf(road.id).add(b.group);
+    const fm = frameMatrix(road);
+    for (const w of local) windowInstances.push({ matrix: w.matrix.clone().premultiply(fm), lit: w.lit });
+    b.boxes = b.boxes.map((bx) => boxToWorld(road, bx));
+    if (b.zones) b.zones = b.zones.map((z) => ({ id: z.id, box: boxToWorld(road, z.box) }));
+    if (b.inside) b.inside = boxToWorld(road, b.inside);
+    return b;
   });
-  buildings.forEach((b) => scene.add(b.group));
-  const boxes: Box[] = [...buildings.flatMap((b) => b.boxes), ...lamps.boxes, ...trees.boxes, ...cars.boxes];
+  boxes.push(...buildings.flatMap((b) => b.boxes));
   const windows = makeWindows(windowInstances);
   scene.add(windows.mesh);
 
@@ -78,12 +114,15 @@ export function createWorld(canvas: HTMLCanvasElement) {
     },
     /** Place the camera and update sky/lighting for the walker's world position. */
     update(x: number, z: number, lookYaw: number, lookPitch: number, bob: number): number {
-      const t = Math.min(1, Math.max(0, -z / (length - 25)));
-      camera.position.set(x, EYE_HEIGHT + bob, z);
+      const t = loopProgress(x, z);
+      // Dev-only debug overrides (overhead camera, fog off) used for layout screenshots.
+      const dbg = import.meta.env.DEV ? (globalThis as unknown as { __eyeY?: number; __fogOff?: boolean }) : null;
+      if (dbg) scene.fog = dbg.__fogOff ? null : sky.fog;
+      camera.position.set(x, dbg?.__eyeY ?? EYE_HEIGHT + bob, z);
       camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
       const s = sky.update(t, camera.position);
       windows.material.color.setScalar(0.3 + 0.7 * s.night);
-      lamps.bulbMat.color.lerpColors(off, on, s.night);
+      bulbMat.color.lerpColors(off, on, s.night);
       return s.night;
     },
     /** Building under a screen point (NDC), within 200 units. */
