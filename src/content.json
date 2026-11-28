@@ -1,0 +1,302 @@
+{
+  "name": "Alto Benny Puthethu",
+  "handle": "Alto",
+  "role": "Mobile Engineer · Flutter · Android & iOS",
+  "location": "Bengaluru, India",
+  "intro": "Building mobile applications, solving product problems, and occasionally writing about what I learn along the way.",
+  "length": 275,
+  "districts": [
+    {
+      "id": "education",
+      "label": "Education",
+      "at": 22
+    },
+    {
+      "id": "experience",
+      "label": "Experience",
+      "at": 50
+    },
+    {
+      "id": "projects",
+      "label": "Projects",
+      "at": 140
+    },
+    {
+      "id": "skills",
+      "label": "Skills",
+      "at": 170
+    },
+    {
+      "id": "passions",
+      "label": "Passions",
+      "at": 190
+    },
+    {
+      "id": "contact",
+      "label": "Contact",
+      "at": 250
+    }
+  ],
+  "items": [
+    {
+      "id": "igcas",
+      "district": "education",
+      "side": "left",
+      "at": 22,
+      "kicker": "Education · 2020–2023",
+      "title": "Indira Gandhi College",
+      "meta": "Bachelor of Computer Applications, Artificial Intelligence · 2020 – 2023",
+      "body": [
+        "Indira Gandhi College of Arts and Science — where the foundations of computing and AI were laid."
+      ],
+      "color": "#6b4fa8",
+      "height": 16
+    },
+    {
+      "id": "webskie",
+      "district": "experience",
+      "side": "right",
+      "at": 50,
+      "kicker": "Experience · 2023–2024",
+      "title": "Webskie Informatics",
+      "meta": "Flutter Developer · Full-time · Jun 2023 – May 2024 · Kerala (Hybrid)",
+      "body": [
+        "Developed cross-platform web and mobile applications using Flutter, Firebase, and REST APIs across multiple client projects."
+      ],
+      "tags": [
+        "Mobile Applications",
+        "Web Development"
+      ],
+      "color": "#2f7f86",
+      "height": 20
+    },
+    {
+      "id": "gostops",
+      "district": "experience",
+      "side": "left",
+      "at": 72,
+      "kicker": "Experience · 2024–2026",
+      "title": "goSTOPS",
+      "meta": "Flutter Developer · Full-time · May 2024 – Sep 2026 · Bengaluru (On-site)",
+      "body": [
+        "Contributed to the architecture, development, and maintenance of customer-facing Android and iOS applications using Flutter."
+      ],
+      "tags": [
+        "Mobile Application Development",
+        "Application Architecture"
+      ],
+      "color": "#c2704a",
+      "height": 26
+    },
+    {
+      "id": "codefascia-co",
+      "district": "experience",
+      "side": "right",
+      "at": 100,
+      "kicker": "Experience · 2022–Present",
+      "title": "CodeFascia",
+      "meta": "Founder · Self-employed · Jan 2022 – Present · Kochi (Remote)",
+      "body": [
+        "Founded and lead CodeFascia, an independent software development team working with clients to build and deliver end-to-end digital products across mobile and web.",
+        "Also the team behind the CodeFascia learning and mentorship platform (see Projects)."
+      ],
+      "tags": [
+        "Web Application Development",
+        "Full-Stack Development"
+      ],
+      "color": "#1d3b63",
+      "height": 58,
+      "style": "campus"
+    },
+    {
+      "id": "projects",
+      "district": "projects",
+      "side": "left",
+      "at": 140,
+      "kicker": "Projects",
+      "title": "Things I've Built",
+      "body": [
+        "Apps and platforms I've designed and shipped. Pick one below."
+      ],
+      "sections": [
+        {
+          "title": "Word Bombs",
+          "body": [
+            "An engaging, interactive word trivia game designed to challenge players' vocabulary and quick-thinking skills."
+          ],
+          "meta": "Sep 2024 – Oct 2024",
+          "tags": [
+            "Flutter",
+            "GetX"
+          ]
+        },
+        {
+          "title": "CodeFascia",
+          "body": [
+            "A community platform built around learning, mentorship, and collaboration."
+          ],
+          "bullets": [
+            "Community discussions",
+            "One-to-one mentorship",
+            "Subscription management",
+            "Payment integration",
+            "Admin dashboard"
+          ],
+          "tags": [
+            "Flutter",
+            "Firebase",
+            "Bloc",
+            "Razorpay"
+          ],
+          "links": [
+            {
+              "label": "Repository",
+              "url": "https://github.com/Alto-b/CodeFascia"
+            }
+          ]
+        },
+        {
+          "title": "English Mastery",
+          "body": [
+            "An English learning application focused on speaking, listening, and communication skills."
+          ],
+          "bullets": [
+            "Speech recognition and audio playback",
+            "Intelligent learning assistance",
+            "Subscription and content management",
+            "Interactive learning experiences"
+          ],
+          "tags": [
+            "Flutter",
+            "FastAPI",
+            "Whisper",
+            "Rive"
+          ],
+          "links": [
+            {
+              "label": "Repository",
+              "url": "https://github.com/Alto-b/english_mastery"
+            }
+          ]
+        },
+        {
+          "title": "Medilink",
+          "body": [
+            "A healthcare application designed to simplify access to medical services."
+          ],
+          "bullets": [
+            "Appointment management",
+            "Teleconsultation support",
+            "Local storage with Hive",
+            "Responsive mobile experience"
+          ],
+          "tags": [
+            "Flutter",
+            "Hive",
+            "Provider"
+          ],
+          "links": [
+            {
+              "label": "Repository",
+              "url": "https://github.com/Alto-b/medilink-app-v2"
+            }
+          ]
+        }
+      ],
+      "color": "#4d63b8",
+      "height": 22,
+      "width": 16,
+      "depth": 16
+    },
+    {
+      "id": "skills",
+      "district": "skills",
+      "side": "right",
+      "at": 170,
+      "kicker": "Skills",
+      "title": "What I Work With",
+      "body": [
+        "Currently exploring: mobile performance optimization, offline-first application design, scalable Flutter architecture, product engineering, and building better developer workflows."
+      ],
+      "bullets": [
+        "Flutter · Dart",
+        "GetX · Bloc · Provider",
+        "Firebase · REST APIs · FastAPI",
+        "Hive · SQLite",
+        "Clean Architecture · DDD · SOLID"
+      ],
+      "color": "#2a7f9a",
+      "height": 24
+    },
+    {
+      "id": "gamer",
+      "district": "passions",
+      "side": "left",
+      "at": 190,
+      "kicker": "Passion",
+      "title": "Gamer",
+      "body": [
+        "Games are where I switch off, and where I pick up a taste for fast, polished interaction."
+      ],
+      "color": "#8a4fd0",
+      "height": 14
+    },
+    {
+      "id": "biker",
+      "district": "passions",
+      "side": "right",
+      "at": 206,
+      "kicker": "Passion",
+      "title": "Biker",
+      "body": [
+        "Two wheels, open road, and a good reason to log off."
+      ],
+      "color": "#d0733a",
+      "height": 12
+    },
+    {
+      "id": "cars",
+      "district": "passions",
+      "side": "left",
+      "at": 222,
+      "kicker": "Passion",
+      "title": "Car Enthusiast",
+      "body": [
+        "Engines, design and the details that make a machine feel right."
+      ],
+      "color": "#c04545",
+      "height": 15
+    },
+    {
+      "id": "contact",
+      "district": "contact",
+      "side": "end",
+      "at": 250,
+      "kicker": "Contact",
+      "title": "Say Hello",
+      "body": [
+        "Always up for talking mobile products, Flutter, and good engineering."
+      ],
+      "links": [
+        {
+          "label": "Email",
+          "url": "mailto:altob282@gmail.com"
+        },
+        {
+          "label": "LinkedIn",
+          "url": "https://www.linkedin.com/in/alto-b-puthethu/"
+        },
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Alto-b"
+        },
+        {
+          "label": "Medium",
+          "url": "https://medium.com/@altob282"
+        }
+      ],
+      "color": "#3aa88f",
+      "height": 28
+    }
+  ]
+}
