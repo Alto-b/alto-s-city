@@ -32,38 +32,6 @@ function wheel(parent: THREE.Object3D, r: number, w: number, x: number, z: numbe
   m.rotation.z = Math.PI / 2;
 }
 
-interface CarOpts {
-  len: number;
-  wid: number;
-  bodyH: number;
-  cabinH: number;
-  cabinLen: number;
-  cabinZ: number;
-  color: number;
-  spoiler?: boolean;
-}
-
-/** Low-poly car, nose toward +z. */
-function car(o: CarOpts): THREE.Group {
-  const g = new THREE.Group();
-  const wr = 0.33;
-  const bodyY = wr + o.bodyH / 2 - 0.05;
-  part(g, box, lambert(o.color), [o.wid, o.bodyH, o.len], [0, bodyY, 0]);
-  const cabinY = wr + o.bodyH + o.cabinH / 2 - 0.05;
-  part(g, box, lambert(0x141a26), [o.wid * 0.86, o.cabinH, o.cabinLen], [0, cabinY, o.cabinZ]);
-  part(g, box, lambert(o.color), [o.wid * 0.86, 0.08, o.cabinLen * 0.94], [0, cabinY + o.cabinH / 2 + 0.03, o.cabinZ]);
-  for (const sx of [-1, 1]) {
-    for (const fz of [-1, 1]) wheel(g, wr, 0.24, sx * (o.wid / 2 - 0.04), fz * o.len * 0.3);
-    part(g, box, basic(0xfff1c0), [0.34, 0.14, 0.05], [sx * o.wid * 0.3, bodyY + 0.05, o.len / 2 + 0.01]);
-    part(g, box, basic(0xd22a2a), [0.34, 0.12, 0.05], [sx * o.wid * 0.3, bodyY + 0.08, -o.len / 2 - 0.01]);
-  }
-  part(g, box, lambert(0x0c0c10), [o.wid * 0.5, 0.18, 0.05], [0, bodyY - 0.05, o.len / 2 + 0.01]);
-  if (o.spoiler) part(g, box, lambert(o.color), [o.wid * 0.8, 0.06, 0.3], [0, cabinY + o.cabinH / 2 + 0.12, -o.len / 2 + 0.2]);
-  return g;
-}
-
-/** 2010 Swift: short hatchback. */
-export const swift = () => car({ len: 3.85, wid: 1.7, bodyH: 0.78, cabinH: 0.78, cabinLen: 2.15, cabinZ: -0.15, color: 0xc8392c });
 /** A slanted strip between two side-profile points (used for pillars). */
 function strut(parent: THREE.Object3D, mat: THREE.Material, a: [number, number], b: [number, number], x: number, thick: number): void {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -71,11 +39,13 @@ function strut(parent: THREE.Object3D, mat: THREE.Material, a: [number, number],
   m.rotation.x = Math.atan2(b[0] - a[0], b[1] - a[1]);
 }
 
-let wheelFace: THREE.MeshBasicMaterial | null = null;
+type WheelKind = 'y5' | 'twin5';
+const wheelFaces = new Map<WheelKind, THREE.MeshBasicMaterial>();
 
 /** Forged 10-spoke alloy face (5 Y-spokes, polished silver lip, dark hub cap), drawn as a transparent decal. */
-function wheelFaceMaterial(): THREE.MeshBasicMaterial {
-  if (wheelFace) return wheelFace;
+function wheelFaceMaterial(kind: WheelKind): THREE.MeshBasicMaterial {
+  const cached = wheelFaces.get(kind);
+  if (cached) return cached;
   const S = 512;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -99,9 +69,14 @@ function wheelFaceMaterial(): THREE.MeshBasicMaterial {
   for (const [widthMul, style] of [[1.22, '#4a4d55'], [1, silver]] as [number, string | CanvasGradient][]) {
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-      const split = polar(a, 130);
-      stroke([polar(a, 50), split], 40 * widthMul, style);
-      for (const d of [-0.34, 0.34]) stroke([split, polar(a + d, 222)], 23 * widthMul, style);
+      if (kind === 'y5') {
+        const split = polar(a, 130);
+        stroke([polar(a, 50), split], 40 * widthMul, style);
+        for (const d of [-0.34, 0.34]) stroke([split, polar(a + d, 222)], 23 * widthMul, style);
+      } else {
+        // twin spokes: a close pair fanning out from the hub to the rim
+        for (const d of [-1, 1]) stroke([polar(a + d * 0.07, 58), polar(a + d * 0.2, 224)], 30 * widthMul, style);
+      }
     }
   }
   // Rim lip.
@@ -119,33 +94,50 @@ function wheelFaceMaterial(): THREE.MeshBasicMaterial {
   g.beginPath();
   g.arc(cx, cx, 44, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = '#e4e6ea';
-  g.lineWidth = 7;
-  g.lineJoin = 'miter';
-  g.beginPath();
-  g.moveTo(cx - 19, cx - 11);
-  g.lineTo(cx, cx + 13);
-  g.lineTo(cx + 19, cx - 11);
-  g.stroke();
+  if (kind === 'y5') {
+    g.strokeStyle = '#e4e6ea';
+    g.lineWidth = 7;
+    g.lineJoin = 'miter';
+    g.beginPath();
+    g.moveTo(cx - 19, cx - 11);
+    g.lineTo(cx, cx + 13);
+    g.lineTo(cx + 19, cx - 11);
+    g.stroke();
+  } else {
+    g.fillStyle = '#c9ccd3'; // plain centre cap with five lug nuts
+    g.beginPath();
+    g.arc(cx, cx, 30, 0, Math.PI * 2);
+    g.fill();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  wheelFace = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, color: 0xc4c4c4 });
-  return wheelFace;
+  const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, color: 0xc4c4c4 });
+  wheelFaces.set(kind, mat);
+  return mat;
+}
+
+interface WheelOpts {
+  /** Tyre radius (also the wheel-centre height). */
+  r?: number;
+  width?: number;
+  kind?: WheelKind;
 }
 
 /** Tyre + dark barrel + the silver alloy face. Outward face points away from the car centre. */
-function alloy(parent: THREE.Object3D, x: number, z: number): void {
-  const w = 0.22;
+function alloy(parent: THREE.Object3D, x: number, z: number, o: WheelOpts = {}): void {
+  const r = o.r ?? 0.335;
+  const w = o.width ?? 0.22;
+  const rim = r * 0.7;
   const g = new THREE.Group();
-  g.position.set(x, 0.335, z);
+  g.position.set(x, r, z);
   g.rotation.z = x > 0 ? -Math.PI / 2 : Math.PI / 2;
   parent.add(g);
-  part(g, cyl, lambert(0x101013), [0.335, w, 0.335], [0, 0, 0]);
-  part(g, cyl, lambert(0x1a1b20), [0.232, w + 0.004, 0.232], [0, 0, 0]); // dark barrel: shows through the gaps
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.236, 40), wheelFaceMaterial());
+  part(g, cyl, lambert(0x101013), [r, w, r], [0, 0, 0]);
+  part(g, cyl, lambert(0x1a1b20), [rim * 0.985, w + 0.004, rim * 0.985], [0, 0, 0]); // dark barrel: shows through the gaps
+  const face = new THREE.Mesh(new THREE.CircleGeometry(rim * 1.005, 40), wheelFaceMaterial(o.kind ?? 'y5'));
   face.rotation.x = -Math.PI / 2;
-  face.rotation.z = x > 0 ? Math.PI / 2 : -Math.PI / 2; // keeps the cap's "V" pointing down
+  face.rotation.z = x > 0 ? Math.PI / 2 : -Math.PI / 2; // keeps the cap's mark upright
   face.position.y = w / 2 + 0.006;
   g.add(face);
 }
@@ -288,11 +280,8 @@ function skodaLetters(): THREE.MeshBasicMaterial {
 }
 
 /** Raised fender lip around a wheel-arch opening (an arc band extruded outward from the body side). */
-function archLip(parent: THREE.Object3D, mat: THREE.Material, sx: number, x: number, wz: number): void {
-  const CY = 0.335;
-  const ri = 0.4;
-  const ro = 0.47;
-  const a0 = Math.asin((0.26 - CY) / 0.405) - 0.05;
+function archLip(parent: THREE.Object3D, mat: THREE.Material, sx: number, x: number, wz: number, CY = 0.335, ri = 0.4, ro = 0.47, yb = 0.26): void {
+  const a0 = Math.asin((yb - CY) / (ri + 0.005)) - 0.05;
   const a1 = Math.PI - a0;
   const shape = new THREE.Shape();
   shape.absarc(0, 0, ro, a0, a1, false);
@@ -307,10 +296,8 @@ function archLip(parent: THREE.Object3D, mat: THREE.Material, sx: number, x: num
   parent.add(lip);
 }
 
-function wheelArch(cz: number): [number, number][] {
-  const R = 0.405;
-  const CY = 0.335;
-  const a0 = Math.asin((0.26 - CY) / R);
+function wheelArch(cz: number, R = 0.405, CY = 0.335, yb = 0.26): [number, number][] {
+  const a0 = Math.asin((yb - CY) / R);
   const pts: [number, number][] = [];
   const n = 10;
   for (let i = 0; i <= n; i++) {
@@ -439,6 +426,344 @@ export function skodaVrs(): THREE.Group {
     part(g, box, red, [0.04, 0.2, 0.3], [sx * 0.78, 1.12, -2.05]);
     part(g, box, red, [0.05, 0.16, 0.12], [sx * 0.4, 1.08, -2.04]);
   }
+  return g;
+}
+
+/** Suzuki "S": bold, angular, italic S built from a top bar, a diagonal spine and a bottom bar (chrome). */
+function suzukiS(): THREE.MeshBasicMaterial {
+  return badgeTexture((g, w) => {
+    const k = w / 100;
+    const polys: [number, number][][] = [
+      [[24, 8], [94, 8], [80, 28], [10, 28]], // top bar
+      [[10, 28], [44, 28], [94, 70], [60, 70]], // spine
+      [[80, 90], [10, 90], [24, 70], [94, 70]], // bottom bar
+    ];
+    const draw = (fill: string | CanvasGradient, grow: number) => {
+      g.fillStyle = fill;
+      g.strokeStyle = fill;
+      g.lineJoin = 'miter';
+      g.lineWidth = grow * k;
+      for (const poly of polys) {
+        g.beginPath();
+        poly.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
+        g.closePath();
+        g.fill();
+        if (grow) g.stroke();
+      }
+    };
+    draw('#33363d', 5); // dark edge so it reads on white and black
+    const chrome = g.createLinearGradient(0, 0, w, w);
+    chrome.addColorStop(0, '#fbfcfd');
+    chrome.addColorStop(0.5, '#b6bbc3');
+    chrome.addColorStop(1, '#e6e9ed');
+    draw(chrome, 0);
+  }, 256, 256);
+}
+
+/** Boxy corner headlamp for the Swift: squared outline, chrome interior with rectangular reflector windows, amber indicator. */
+function headlampDecal(): THREE.MeshBasicMaterial {
+  return badgeTexture((g) => {
+    const lamp = () => {
+      g.beginPath();
+      g.moveTo(18, 34);
+      g.lineTo(58, 16);
+      g.lineTo(226, 16);
+      g.lineTo(242, 38);
+      g.lineTo(242, 402);
+      g.lineTo(226, 424);
+      g.lineTo(34, 424);
+      g.lineTo(18, 406);
+      g.closePath();
+    };
+    lamp();
+    const body = g.createLinearGradient(0, 0, 256, 448);
+    body.addColorStop(0, '#eef2f6');
+    body.addColorStop(0.5, '#b2bac5');
+    body.addColorStop(1, '#dde2e9');
+    g.fillStyle = body;
+    g.fill();
+    g.save();
+    lamp();
+    g.clip();
+    const window_ = (x: number, y: number, w: number, h: number, ribs: boolean) => {
+      g.fillStyle = '#7e8794';
+      g.beginPath();
+      g.roundRect(x, y, w, h, 10);
+      g.fill();
+      const inner = g.createLinearGradient(x, y, x + w, y + h);
+      inner.addColorStop(0, '#f4f7fa');
+      inner.addColorStop(1, '#9aa3b0');
+      g.fillStyle = inner;
+      g.beginPath();
+      g.roundRect(x + 8, y + 8, w - 16, h - 16, 6);
+      g.fill();
+      if (ribs) {
+        g.strokeStyle = 'rgba(70,78,90,0.4)';
+        g.lineWidth = 3;
+        for (let yy = y + 22; yy < y + h - 10; yy += 18) {
+          g.beginPath();
+          g.moveTo(x + 8, yy);
+          g.lineTo(x + w - 8, yy);
+          g.stroke();
+        }
+      }
+      // rectangular bulb core
+      g.fillStyle = '#c9e2ff';
+      g.fillRect(x + w / 2 - 22, y + h / 2 - 16, 44, 32);
+      g.fillStyle = '#ffffff';
+      g.fillRect(x + w / 2 - 12, y + h / 2 - 8, 24, 16);
+    };
+    window_(36, 40, 184, 118, false); // upper projector window
+    window_(36, 176, 184, 170, true); // lower reflector window
+    // amber indicator block, lower outer corner
+    const amber = g.createLinearGradient(0, 360, 0, 410);
+    amber.addColorStop(0, '#ffd45a');
+    amber.addColorStop(1, '#ff9a00');
+    g.fillStyle = amber;
+    g.beginPath();
+    g.roundRect(140, 362, 84, 44, 8);
+    g.fill();
+    // glass highlight
+    const glare = g.createLinearGradient(20, 20, 200, 300);
+    glare.addColorStop(0, 'rgba(255,255,255,0.5)');
+    glare.addColorStop(0.35, 'rgba(255,255,255,0)');
+    g.fillStyle = glare;
+    g.fillRect(0, 0, 256, 448);
+    g.restore();
+    lamp();
+    g.lineWidth = 9;
+    g.strokeStyle = '#2b2f36'; // dark bezel
+    g.lineJoin = 'round';
+    g.stroke();
+  }, 256, 448);
+}
+
+/** Tall tail-lamp: amber indicator on top, red brake section, white reverse lens at the bottom. */
+function tailLampDecal(): THREE.MeshBasicMaterial {
+  return badgeTexture((g) => {
+    const lamp = () => {
+      g.beginPath();
+      g.moveTo(20, 34);
+      g.bezierCurveTo(20, 12, 40, 6, 70, 6);
+      g.lineTo(150, 6);
+      g.bezierCurveTo(182, 6, 194, 32, 186, 72);
+      g.lineTo(162, 330);
+      g.bezierCurveTo(158, 362, 140, 378, 110, 378);
+      g.lineTo(50, 378);
+      g.bezierCurveTo(28, 378, 18, 360, 18, 332);
+      g.closePath();
+    };
+    lamp();
+    const red = g.createLinearGradient(0, 0, 0, 384);
+    red.addColorStop(0, '#d9302f');
+    red.addColorStop(1, '#8e1414');
+    g.fillStyle = red;
+    g.fill();
+    g.save();
+    lamp();
+    g.clip();
+    g.fillStyle = '#ff9d1a';
+    g.fillRect(0, 0, 200, 96);
+    g.fillStyle = '#f3f3f6';
+    g.fillRect(0, 292, 200, 100);
+    g.strokeStyle = 'rgba(40,0,0,0.35)';
+    g.lineWidth = 4;
+    for (const y of [96, 292]) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(200, y);
+      g.stroke();
+    }
+    g.restore();
+    lamp();
+    g.lineWidth = 7;
+    g.strokeStyle = '#4a0f0f';
+    g.stroke();
+  }, 200, 384);
+}
+
+/** Black honeycomb mesh grille. */
+function grilleDecal(): THREE.MeshBasicMaterial {
+  return badgeTexture((g, w, h) => {
+    g.beginPath();
+    g.moveTo(14, 8);
+    g.lineTo(w - 14, 8);
+    g.lineTo(w - 34, h - 8);
+    g.lineTo(34, h - 8);
+    g.closePath();
+    g.fillStyle = '#0c0d10';
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = '#2a2d33';
+    for (let row = 0, y = 16; y < h; y += 11, row++) for (let x = 14 + (row % 2) * 7; x < w; x += 14) {
+      g.beginPath();
+      g.arc(x, y, 4.2, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }, 512, 128);
+}
+
+/** Lower bumper intake: black with fine horizontal slats. */
+function intakeDecal(): THREE.MeshBasicMaterial {
+  return badgeTexture((g, w, h) => {
+    g.fillStyle = '#0a0b0d';
+    g.beginPath();
+    g.roundRect(6, 6, w - 12, h - 12, 14);
+    g.fill();
+    g.fillStyle = '#23262b';
+    for (let y = 22; y < h - 10; y += 16) g.fillRect(18, y, w - 36, 4);
+  }, 512, 128);
+}
+
+/** Fog-lamp housing: black corner vent with a round lens. */
+function fogDecal(): THREE.MeshBasicMaterial {
+  return badgeTexture((g, w, h) => {
+    g.fillStyle = '#0a0b0d';
+    g.beginPath();
+    g.roundRect(4, 4, w - 8, h - 8, 12);
+    g.fill();
+    const rg = g.createRadialGradient(w / 2 - 6, h / 2 - 6, 3, w / 2, h / 2, h * 0.32);
+    rg.addColorStop(0, '#f1f4f8');
+    rg.addColorStop(1, '#6f7782');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.arc(w / 2, h / 2, h * 0.3, 0, Math.PI * 2);
+    g.fill();
+  }, 256, 128);
+}
+
+/** Nose / tail surface of the Swift as [y, z] pairs (before bevel), used to bend decals onto the bodywork. */
+const SWIFT_NOSE: [number, number][] = [[0.4, 1.87], [0.55, 1.885], [0.7, 1.88], [0.84, 1.84], [0.9, 1.7], [0.95, 1.3]];
+const SWIFT_TAIL: [number, number][] = [[0.4, -1.85], [0.64, -1.865], [0.88, -1.84], [0.98, -1.78], [1.0, -1.4]];
+
+function surfaceZ(pts: [number, number][], y: number): number {
+  if (y <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    const [y1, z1] = pts[i];
+    const [y0, z0] = pts[i - 1];
+    if (y <= y1) return z0 + ((z1 - z0) * (y - y0)) / (y1 - y0);
+  }
+  return pts[pts.length - 1][1];
+}
+const swiftNoseZ = (y: number) => surfaceZ(SWIFT_NOSE, y);
+
+/** A decal that follows the curve of the body surface (so it sits in the bodywork instead of floating off it). */
+function bodyPanel(parent: THREE.Object3D, mat: THREE.MeshBasicMaterial, pts: [number, number][], xc: number, yc: number, w: number, h: number, lift: number, mirror = false): void {
+  const geo = new THREE.PlaneGeometry(w, h, 1, 12);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const y = yc + pos.getY(i);
+    pos.setXYZ(i, xc + pos.getX(i), y, surfaceZ(pts, y) + lift);
+    if (mirror) uv.setX(i, 1 - uv.getX(i));
+  }
+  mat.side = THREE.DoubleSide;
+  parent.add(new THREE.Mesh(geo, mat));
+}
+
+const nosePanel = (parent: THREE.Object3D, mat: THREE.MeshBasicMaterial, xc: number, yc: number, w: number, h: number, mirror = false, lift = 0.056) =>
+  bodyPanel(parent, mat, SWIFT_NOSE, xc, yc, w, h, lift, mirror);
+
+function swiftLetters(): THREE.MeshBasicMaterial {
+  return badgeTexture((g, w, h) => {
+    g.fillStyle = '#8d9199';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `italic 700 ${h * 0.8}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    g.fillText('SWIFT', w / 2, h / 2 + 2);
+  }, 512, 128);
+}
+
+/**
+ * Maruti Suzuki Swift (first generation, 2005-2010), pearl white: tall, short-overhang hatchback with a
+ * steep rear window, large tail-lamps, swept headlamps, silver twin-spoke alloys.
+ * Proportions follow the reference photos. (Number plate left blank on purpose.)
+ */
+export function swift(): THREE.Group {
+  const g = new THREE.Group();
+  const W = 1.69;
+  const R = 0.3; // tyre radius
+  // Pearl white: bright body with a faint warm tint, self-lit enough to stay white in the garage.
+  const pearl = new THREE.MeshLambertMaterial({ color: 0xf3f0ea, emissive: 0xf3f0ea, emissiveIntensity: 0.75 });
+  const black = lambert(0x0f0f12);
+  const glass = basic(0x0a0d12);
+  const chrome = lambert(0xb9bcc6);
+
+  const lower: [number, number][] = [
+    [-1.78, 0.26], [-1.85, 0.42], [-1.865, 0.64], [-1.84, 0.88], [-1.78, 0.98],
+    [0.7, 0.98], [1.3, 0.95], [1.7, 0.9], [1.84, 0.84], [1.88, 0.7], [1.885, 0.55], [1.87, 0.4], [1.8, 0.26],
+    ...wheelArch(1.15, 0.355, R, 0.24),
+    ...wheelArch(-1.21, 0.355, R, 0.24),
+  ];
+  const taper = (z: number) => (z > 1.2 ? 1 - 0.07 * smooth((z - 1.2) / 0.7) : z < -1.2 ? 1 - 0.06 * smooth((-z - 1.2) / 0.65) : 1);
+  g.add(new THREE.Mesh(body(lower, W, (v) => { v.x *= taper(v.z); }), pearl));
+  for (const wz of [1.15, -1.21]) {
+    const well = part(g, cyl, black, [0.36, W - 0.2, 0.36], [0, R, wz]);
+    well.rotation.z = Math.PI / 2;
+  }
+
+  // Tall greenhouse: raked windscreen, flat roof, steep rear glass; pearl roof panel on top.
+  const house: [number, number][] = [[0.78, 0.98], [0.0, 1.47], [-1.2, 1.47], [-1.45, 1.4], [-1.8, 0.98]];
+  g.add(new THREE.Mesh(body(house, W * 0.87, (v) => { v.x *= 1 - 0.14 * smooth((v.y - 1.0) / 0.5); }), glass));
+  g.add(new THREE.Mesh(body(
+    [[0.02, 1.52], [-0.6, 1.53], [-1.2, 1.52], [-1.46, 1.45], [-1.46, 1.38], [-1.2, 1.45], [-0.6, 1.46], [0.02, 1.45]],
+    W * 0.8,
+    undefined,
+    0.012,
+  ), pearl));
+  part(g, box, pearl, [W * 0.7, 0.035, 0.12], [0, 1.5, -1.52]); // small roof-edge spoiler lip
+  part(g, box, basic(0xb81c1c), [0.46, 0.03, 0.03], [0, 1.47, -1.56]); // high-mount stop lamp
+  const antenna = part(g, cyl, black, [0.008, 0.28, 0.008], [0.5, 1.67, -1.3]);
+  antenna.rotation.x = -0.35;
+
+  for (const sx of [-1, 1]) {
+    const x = sx * W * 0.4;
+    strut(g, pearl, [0.78, 0.98], [0.0, 1.47], x, 0.07); // A pillar
+    strut(g, pearl, [-1.45, 1.4], [-1.8, 0.98], x, 0.1); // C pillar
+    part(g, box, black, [0.05, 0.48, 0.08], [x, 1.22, -0.4]); // B pillar
+    part(g, box, pearl, [0.13, 0.11, 0.2], [sx * (W / 2 + 0.07), 1.04, 0.65]); // mirror
+    for (const lz of [0.62, -0.4, -0.98]) part(g, box, black, [0.012, 0.6, 0.014], [sx * (W / 2 + 0.002), 0.66, lz]);
+    for (const hz of [0.2, -0.72]) part(g, box, lambert(0xcfd1d6), [0.02, 0.035, 0.15], [sx * (W / 2 + 0.004), 0.9, hz]);
+    part(g, box, black, [0.04, 0.07, 1.9], [sx * (W / 2 - 0.005), 0.3, -0.03]); // sill trim
+  }
+
+  for (const sx of [-1, 1]) {
+    for (const wz of [1.15, -1.21]) {
+      alloy(g, sx * (W / 2 - 0.05), wz, { r: R, width: 0.185, kind: 'twin5' });
+    }
+  }
+
+  // Front: tall corner headlamps, honeycomb grille + Suzuki badge, plate, intake and fog lamps,
+  // all bent onto the nose surface.
+  const lampMat = headlampDecal();
+  const fogMat = fogDecal();
+  for (const sx of [-1, 1]) {
+    nosePanel(g, lampMat, sx * 0.62, 0.68, 0.32, 0.38, sx < 0);
+    nosePanel(g, fogMat, sx * 0.64, 0.38, 0.22, 0.12, sx < 0);
+  }
+  nosePanel(g, grilleDecal(), 0, 0.69, 0.84, 0.17);
+  nosePanel(g, suzukiS(), 0, 0.69, 0.11, 0.11, false, 0.062);
+  nosePanel(g, intakeDecal(), 0, 0.33, 0.78, 0.12);
+  part(g, box, lambert(0xe9e9ee), [0.5, 0.11, 0.012], [0, 0.5, swiftNoseZ(0.5) + 0.06]); // blank plate
+
+  // Rear: tall red tail-lamps, blank plate, S badge + SWIFT lettering, tail-pipe.
+  const tailMat = tailLampDecal();
+  for (const sx of [-1, 1]) bodyPanel(g, tailMat, SWIFT_TAIL, sx * 0.58, 0.74, 0.22, 0.42, -0.056, sx < 0);
+  part(g, box, lambert(0xe9e9ee), [0.5, 0.11, 0.012], [0, 0.55, -1.915]); // blank plate
+  const rs = new THREE.Mesh(plane, suzukiS());
+  rs.scale.set(0.12, 0.12, 1);
+  rs.rotation.y = Math.PI;
+  rs.position.set(-0.02, 0.9, -1.895);
+  g.add(rs);
+  const rl = new THREE.Mesh(plane, swiftLetters());
+  rl.scale.set(0.3, 0.075, 1);
+  rl.rotation.y = Math.PI;
+  rl.position.set(-0.4, 0.9, -1.895);
+  g.add(rl);
+  const pipe = part(g, cyl, chrome, [0.035, 0.18, 0.035], [0.3, 0.27, -1.89]);
+  pipe.rotation.x = Math.PI / 2;
   return g;
 }
 
