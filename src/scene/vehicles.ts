@@ -806,5 +806,287 @@ function bike(o: BikeOpts): THREE.Group {
 
 /** Yamaha FZ25: naked streetfighter. */
 export const yamahaFz25 = () => bike({ color: 0x1b5fc2, accent: 0x111111, wheelR: 0.32, wheelbase: 1.36, seatH: 0.78 });
-/** KTM 390 Adventure (2023): taller adventure tourer with screen, orange. */
-export const ktm390Adv = () => bike({ color: 0xff6a13, accent: 0x1a1a1f, wheelR: 0.4, wheelbase: 1.43, seatH: 0.9, screen: true });
+
+// ---------------------------------------------------------------------------------------------------------------
+// KTM 390 Adventure (2023): orange + teal-blue, tall screen and beak, trellis frame, spoked wheels, side exhaust.
+// Bike frame: nose +z, wheel centres at z = +0.715 / -0.715 (wheelbase 1.43 m), right side = -x.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Cylinder-based tube between two side-profile points (z, y) at a given x. */
+function tube(parent: THREE.Object3D, mat: THREE.Material, a: [number, number], b: [number, number], x: number, r: number): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const m = part(parent, cyl, mat, [r, len, r], [x, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2]);
+  m.rotation.x = Math.atan2(b[0] - a[0], b[1] - a[1]);
+}
+
+let treadMat: THREE.MeshLambertMaterial | null = null;
+/** Knobby dual-purpose tread, repeated around the tyre. */
+function knobbyTread(): THREE.MeshLambertMaterial {
+  if (treadMat) return treadMat;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#141518';
+  g.fillRect(0, 0, 128, 64);
+  g.fillStyle = '#34373d';
+  for (let row = 0; row < 4; row++) for (let x = row % 2 ? 0 : 16; x < 128; x += 32) g.fillRect(x + 2, row * 16 + 3, 22, 10);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.set(30, 1);
+  t.colorSpace = THREE.SRGBColorSpace;
+  treadMat = new THREE.MeshLambertMaterial({ map: t, emissive: 0x2a2c30, emissiveIntensity: 0.5 });
+  return treadMat;
+}
+
+const bikeWheelFaces = new Map<string, THREE.MeshBasicMaterial>();
+/** Wire-style spokes on a black rim with a drilled brake disc (front: large disc, rear: smaller). */
+function spokedFace(disc: number): THREE.MeshBasicMaterial {
+  const key = String(disc);
+  const cached = bikeWheelFaces.get(key);
+  if (cached) return cached;
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d')!;
+  const cx = S / 2;
+  const polar = (a: number, r: number): [number, number] => [cx + Math.cos(a) * r, cx + Math.sin(a) * r];
+  // spokes
+  g.strokeStyle = '#2b2d33';
+  g.lineWidth = 7;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const [x0, y0] = polar(a, 44);
+    const [x1, y1] = polar(a + 0.22 * (i % 2 ? 1 : -1), 214);
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+  }
+  // brake disc (silver ring with drilled holes)
+  const dr = 230 * disc;
+  g.fillStyle = '#c3c7cf';
+  g.beginPath();
+  g.arc(cx, cx, dr, 0, Math.PI * 2);
+  g.arc(cx, cx, dr * 0.72, 0, Math.PI * 2, true);
+  g.fill('evenodd');
+  g.fillStyle = '#4a4e57';
+  for (let i = 0; i < 20; i++) {
+    const [hx, hy] = polar((i / 20) * Math.PI * 2, dr * 0.86);
+    g.beginPath();
+    g.arc(hx, hy, 5, 0, Math.PI * 2);
+    g.fill();
+  }
+  // black rim ring + hub
+  g.beginPath();
+  g.arc(cx, cx, 250, 0, Math.PI * 2);
+  g.arc(cx, cx, 214, 0, Math.PI * 2, true);
+  g.fillStyle = '#1b1c20';
+  g.fill('evenodd');
+  g.fillStyle = '#2b2d33';
+  g.beginPath();
+  g.arc(cx, cx, 46, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#9aa0aa';
+  g.beginPath();
+  g.arc(cx, cx, 14, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, color: 0xcfcfcf, side: THREE.DoubleSide });
+  bikeWheelFaces.set(key, m);
+  return m;
+}
+
+/** Spoked wheel + knobby tyre. `z` is the axle position. */
+function spokedWheel(parent: THREE.Object3D, z: number, r: number, width: number, disc: number): void {
+  const g = new THREE.Group();
+  g.position.set(0, r, z);
+  g.rotation.z = Math.PI / 2; // axle along x
+  parent.add(g);
+  const tyre = new THREE.Mesh(cyl, [knobbyTread(), lambert(0x141518), lambert(0x141518)]);
+  tyre.scale.set(r, width, r);
+  g.add(tyre);
+  part(g, cyl, lambert(0x0e0f12), [r * 0.72, width * 0.98, r * 0.72], [0, 0, 0]); // dark barrel behind the spokes
+  for (const side of [1, -1]) {
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.72, 40), spokedFace(disc));
+    face.rotation.x = side * -Math.PI / 2;
+    face.position.y = side * (width / 2 + 0.003);
+    g.add(face);
+  }
+}
+
+/** Orange side panel graphics: black slashes, white pinstripe and (on the right side) the "390". */
+function tankGraphic(withText: boolean): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const poly = (pts: [number, number][], fill: string) => {
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+  };
+  // front is on the right of the texture
+  poly([[250, 50], [470, 18], [492, 60], [330, 92]], '#14161a');
+  poly([[300, 104], [492, 74], [500, 120], [350, 150]], '#14161a');
+  poly([[380, 160], [500, 136], [500, 176], [420, 196]], '#14161a');
+  poly([[170, 150], [330, 124], [350, 170], [200, 196]], '#14161a');
+  g.strokeStyle = '#f2f2f4';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(40, 120);
+  g.lineTo(420, 62);
+  g.stroke();
+  if (withText) {
+    g.fillStyle = '#f2f2f4';
+    g.font = '800 44px system-ui, -apple-system, "Segoe UI", sans-serif';
+    g.save();
+    g.translate(120, 112);
+    g.rotate(-0.15);
+    g.fillText('390', 0, 0);
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, color: 0xe0e0e0 });
+}
+
+/** Vertical LED headlamp of the 390 Adventure. */
+function ktmHeadlamp(): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#15171b';
+  g.beginPath();
+  g.moveTo(26, 6);
+  g.lineTo(102, 6);
+  g.lineTo(122, 250);
+  g.lineTo(6, 250);
+  g.closePath();
+  g.fill();
+  const inner = g.createLinearGradient(0, 20, 0, 240);
+  inner.addColorStop(0, '#dbe9f5');
+  inner.addColorStop(1, '#8fa5ba');
+  g.fillStyle = inner;
+  g.beginPath();
+  g.moveTo(34, 22);
+  g.lineTo(94, 22);
+  g.lineTo(110, 236);
+  g.lineTo(18, 236);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(56, 40);
+  g.lineTo(80, 40);
+  g.lineTo(92, 214);
+  g.lineTo(62, 214);
+  g.closePath();
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true });
+}
+
+/** KTM 390 Adventure (2023), orange and teal-blue. Proportions taken from the side-profile reference photo. */
+export function ktm390Adv(): THREE.Group {
+  const root = new THREE.Group();
+  const g = new THREE.Group(); // leans slightly on its side stand
+  root.add(g);
+  g.rotation.z = 0.1;
+
+  const orange = lambert(0xff6a13);
+  const teal = lambert(0x1b5f7a);
+  const black = lambert(0x1a1b1f);
+  const dark = lambert(0x2b2d33);
+  const silver = lambert(0xb9bcc6);
+  const seatMat = lambert(0x24262b);
+  const F = 0.715;
+  const HEAD: [number, number] = [0.36, 0.96]; // steering head (z, y)
+
+  // Wheels: 19" front, 17" rear, chunky dual-purpose tyres.
+  spokedWheel(g, F, 0.335, 0.105, 0.66);
+  spokedWheel(g, -F, 0.325, 0.135, 0.5);
+
+  // Front end: forks from the steering head to the axle, clamp, high fender.
+  for (const sx of [-1, 1]) tube(g, dark, HEAD, [F, 0.335], sx * 0.1, 0.022);
+  part(g, box, black, [0.26, 0.05, 0.08], [0, HEAD[1], HEAD[0]]);
+  const fender = part(g, box, black, [0.17, 0.03, 0.5], [0, 0.69, 0.7]);
+  fender.rotation.x = -0.08;
+  tube(g, black, [0.4, 0.9], [0.6, 0.7], 0.0, 0.02); // fender stay
+
+  // Cockpit: bars set behind the head, big hand guards, TFT, windscreen.
+  const bar = part(g, cyl, black, [0.012, 0.74, 0.012], [0, 1.1, 0.24]);
+  bar.rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) {
+    const guard = part(g, box, black, [0.03, 0.12, 0.24], [sx * 0.375, 1.12, 0.26]);
+    guard.rotation.z = sx * 0.22;
+    tube(g, black, [0.24, 1.1], [0.34, 1.02], sx * 0.2, 0.012); // clip-on bar stub
+  }
+  const tft = part(g, box, black, [0.15, 0.09, 0.025], [0, 1.12, 0.3]);
+  tft.rotation.x = 0.55;
+  const screenFace = part(g, box, basic(0x123a55), [0.12, 0.065, 0.005], [0, 1.122, 0.3125]);
+  screenFace.rotation.x = 0.55;
+  const windscreen = part(g, box, new THREE.MeshBasicMaterial({ color: 0x8fa0ae, transparent: true, opacity: 0.45 }), [0.3, 0.32, 0.012], [0, 1.145, 0.52]);
+  windscreen.rotation.x = -0.675;
+
+  // Beak / nose fairing with the vertical LED headlamp.
+  g.add(new THREE.Mesh(body([[0.4, 0.86], [0.42, 1.1], [0.55, 1.16], [0.72, 1.0], [0.74, 0.9], [0.55, 0.82]], 0.26, (v) => { v.x *= 1 - 0.22 * smooth((v.z - 0.45) / 0.3); }, 0.02), dark));
+  const lamp = new THREE.Mesh(plane, ktmHeadlamp());
+  lamp.scale.set(0.19, 0.22, 1);
+  lamp.rotation.x = -0.81;
+  lamp.position.set(0, 1.1, 0.664);
+  g.add(lamp);
+
+  // Tank (teal top), long low orange flanks with black graphics, seat and tail.
+  g.add(new THREE.Mesh(body([[0.34, 0.98], [0.22, 1.0], [0.02, 0.99], [-0.12, 0.93], [-0.14, 0.88], [0.1, 0.83], [0.36, 0.84]], 0.24, (v) => { v.x *= 1 - 0.25 * smooth((v.z - 0.15) / 0.3); }, 0.02), teal));
+  g.add(new THREE.Mesh(body([[0.5, 0.66], [0.42, 0.78], [0.3, 0.88], [0.1, 0.91], [-0.1, 0.85], [-0.27, 0.74], [-0.2, 0.7], [0.1, 0.7], [0.38, 0.62]], 0.36, (v) => { v.x *= 1 - 0.3 * smooth((v.z - 0.1) / 0.45); }, 0.02), orange));
+  for (const sx of [-1, 1]) {
+    const decal = new THREE.Mesh(plane, tankGraphic(sx < 0));
+    decal.scale.set(sx < 0 ? 0.74 : -0.74, 0.28, 1);
+    decal.rotation.y = (sx < 0 ? -1 : 1) * (Math.PI / 2);
+    decal.position.set(sx * 0.182, 0.77, 0.12);
+    g.add(decal);
+  }
+  g.add(new THREE.Mesh(body([[0.04, 0.82], [0.04, 0.855], [-0.3, 0.86], [-0.55, 0.9], [-0.9, 0.97], [-0.9, 0.9], [-0.5, 0.82]], 0.3, (v) => { v.x *= 1 - 0.2 * smooth((-v.z - 0.3) / 0.5); }, 0.02), seatMat));
+  g.add(new THREE.Mesh(body([[-0.15, 0.85], [-0.55, 0.9], [-0.92, 0.9], [-0.9, 0.8], [-0.55, 0.72], [-0.2, 0.74]], 0.26, undefined, 0.02), black));
+  for (const sx of [-1, 1]) {
+    part(g, box, lambert(0xe9e9ee), [0.014, 0.05, 0.5], [sx * 0.137, 0.8, -0.56]).rotation.x = 0.1;
+    part(g, box, black, [0.04, 0.03, 0.12], [sx * 0.19, 0.36, -0.12]); // footpeg
+  }
+  part(g, box, black, [0.32, 0.02, 0.28], [0, 0.985, -0.82]); // luggage rack
+  const plate = part(g, box, black, [0.18, 0.2, 0.02], [0, 0.64, -0.94]);
+  plate.rotation.x = 0.3;
+  part(g, box, basic(0xb81c1c), [0.1, 0.025, 0.02], [0, 0.78, -0.92]);
+  for (const sx of [-1, 1]) part(g, box, basic(0xffb020), [0.04, 0.03, 0.03], [sx * 0.14, 0.72, -0.92]);
+
+  // Engine, radiator, skid plate, frame, swingarm, shock.
+  part(g, box, lambert(0x34373d), [0.26, 0.32, 0.42], [0, 0.4, 0.03]);
+  part(g, box, lambert(0x2f3238), [0.2, 0.25, 0.22], [0, 0.62, 0.08]);
+  part(g, box, black, [0.26, 0.28, 0.05], [0, 0.58, 0.44]); // radiator
+  part(g, cyl, basic(0x2a8f86), [0.085, 0.01, 0.085], [-0.135, 0.38, 0.0]).rotation.z = Math.PI / 2; // clutch cover mark
+  part(g, box, silver, [0.22, 0.04, 0.5], [0, 0.2, 0.13]); // skid plate
+  for (const sx of [-1, 1]) {
+    const x = sx * 0.11;
+    tube(g, black, [0.34, 0.95], [-0.2, 0.6], x, 0.016);
+    tube(g, black, [0.34, 0.92], [0.36, 0.36], x, 0.016);
+    tube(g, black, [0.36, 0.36], [-0.2, 0.36], x, 0.016);
+    tube(g, black, [-0.2, 0.82], [-0.9, 0.78], x, 0.016);
+    tube(g, black, [-0.2, 0.46], [-F, 0.325], x, 0.028); // swingarm
+  }
+  tube(g, silver, [-0.18, 0.55], [-0.34, 0.82], 0.03, 0.03); // rear shock spring
+
+  // Exhaust: chunky silver canister low on the right (-x) side, black header and end cap.
+  const can = part(g, cyl, silver, [0.075, 0.4, 0.075], [-0.19, 0.4, -0.6]);
+  can.rotation.x = Math.PI / 2 - 0.3;
+  const cap = part(g, cyl, black, [0.077, 0.025, 0.077], [-0.19, 0.447, -0.795]);
+  cap.rotation.x = Math.PI / 2 - 0.3;
+  tube(g, black, [0.25, 0.25], [-0.4, 0.36], -0.15, 0.025);
+  return root;
+}
