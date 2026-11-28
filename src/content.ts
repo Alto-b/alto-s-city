@@ -12,6 +12,13 @@ export interface Section extends Block {
   title: string;
 }
 
+export interface Zone extends Block {
+  id: string;
+  kicker: string;
+  title: string;
+  sections?: Section[];
+}
+
 export interface Item extends Block {
   id: string;
   district: string;
@@ -20,13 +27,15 @@ export interface Item extends Block {
   kicker: string;
   title: string;
   sections?: Section[];
+  /** Rooms of a walkable building; the card follows the room you stand in. */
+  zones?: Zone[];
   color: string;
   height: number;
   /** Overrides for the footprint (width along the street face, depth away from it). */
   width?: number;
   depth?: number;
-  /** 'campus' = multi-building complex on a branch road; 'garage' = walkable garage with vehicles. */
-  style?: 'campus' | 'garage';
+  /** 'campus' = multi-building complex on a branch road; 'home' = walkable house + garage with room zones. */
+  style?: 'campus' | 'home';
 }
 
 export interface District {

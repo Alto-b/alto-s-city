@@ -1,5 +1,5 @@
 import './style.css';
-import { content, type Item } from './content';
+import { content, type Item, type Zone } from './content';
 import { FreeControls } from './controls/free';
 import type { Box } from './scene/buildings';
 import { CAMPUS_X0, STREET_HALF } from './scene/buildings';
@@ -48,10 +48,10 @@ function viewFor(it: Item): { x: number; z: number; yaw: number; pitch: number; 
     // Down the branch road onto the plaza, facing the main tower.
     return { x: CAMPUS_X0 + 18, z: -it.at, yaw: -Math.PI / 2, pitch: 0.16, via: [{ x: 0, z: -it.at }] };
   }
-  if (it.style === 'garage') {
-    // Out on the apron, facing into the open bays.
+  if (it.style === 'home') {
+    // Just off the kerb, facing the whole frontage (garage on one side, house on the other).
     const dir = it.side === 'left' ? -1 : 1;
-    return { x: dir * (STREET_HALF + 9), z: -it.at, yaw: -dir * (Math.PI / 2), pitch: 0.04, via: [{ x: 0, z: -it.at }] };
+    return { x: dir * (STREET_HALF + 3), z: -it.at, yaw: -dir * (Math.PI / 2), pitch: 0.03, via: [{ x: 0, z: -it.at }] };
   }
   const dist = it.side === 'end' ? 22 : 11;
   const aimX = it.side === 'left' ? -STREET_HALF : it.side === 'right' ? STREET_HALF : 0;
@@ -127,12 +127,16 @@ function boot(w: ReturnType<typeof createWorld>): void {
     ctl.glideTo(v.x, v.z, v.yaw, v.pitch, v.via);
   };
 
-  if (import.meta.env.DEV) (window as unknown as { __alto: FreeControls }).__alto = ctl;
+  if (import.meta.env.DEV) {
+    const dbg = window as unknown as { __alto: FreeControls; __boxes: Box[] };
+    dbg.__alto = ctl;
+    dbg.__boxes = w.boxes;
+  }
   const items = content.items;
   const GAZE_MAX = 90;
   const GAZE_GRACE_MS = 900;
   /** How close you must be (distance to the building's footprint) for its card to show when looked at. */
-  const gazeRange = (it: Item) => (it.style === 'campus' || it.style === 'garage' || it.side === 'end' ? 16 : 12);
+  const gazeRange = (it: Item) => (it.style === 'campus' || it.style === 'home' || it.side === 'end' ? 16 : 12);
   const distTo = (i: number) =>
     Math.min(
       ...w.buildings[i].boxes.map((b) =>
@@ -141,6 +145,23 @@ function boot(w: ReturnType<typeof createWorld>): void {
     );
   let active: Item | null = null;
   let lostAt = 0;
+
+  /** The card to show for `it`: for a walkable building with rooms, the room you stand in (nearest zone). */
+  const zoneItem = (it: Item, z: Zone): Item => ({ ...it, id: `${it.id}:${z.id}`, kicker: z.kicker, title: z.title, meta: z.meta, body: z.body, bullets: z.bullets, tags: z.tags, links: z.links, sections: z.sections, zones: undefined });
+  const cardFor = (it: Item): Item => {
+    if (!it.zones) return it;
+    const b = w.buildings[items.indexOf(it)];
+    const ins = b.inside;
+    if (!ins || ctl.x < ins.minX || ctl.x > ins.maxX || ctl.z < ins.minZ || ctl.z > ins.maxZ) return it;
+    let best: { id: string; d: number } | null = null;
+    for (const z of b.zones ?? []) {
+      const bx = z.box;
+      const d = Math.hypot(Math.max(bx.minX - ctl.x, 0, ctl.x - bx.maxX), Math.max(bx.minZ - ctl.z, 0, ctl.z - bx.maxZ));
+      if (!best || d < best.d) best = { id: z.id, d };
+    }
+    const zone = it.zones.find((z) => z.id === best?.id);
+    return zone ? zoneItem(it, zone) : it;
+  };
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let last = performance.now();
@@ -165,10 +186,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
     if (hit && distTo(hit.index) <= gazeRange(items[hit.index]) + (items[hit.index] === active ? 3 : 0)) {
       lostAt = 0;
       const looked = items[hit.index];
-      if (looked !== active) {
-        active = looked;
-        card.show(active);
-      }
+      if (looked !== active) active = looked;
     } else if (active) {
       lostAt = lostAt || now;
       if (now - lostAt > GAZE_GRACE_MS) {
@@ -177,6 +195,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
         card.hide();
       }
     }
+    if (active) card.show(cardFor(active)); // dedupes by id, so it only re-renders when the room changes
 
     const bob = reduceMotion ? 0 : Math.sin(now * 0.011) * 0.035 * ctl.speed;
     w.update(ctl.x, ctl.z, ctl.yaw, ctl.pitch, bob);

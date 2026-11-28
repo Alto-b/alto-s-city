@@ -28,6 +28,18 @@ export function renderQuickView(root: HTMLElement, c: Content, onWalk: () => voi
         fillBlock(sub, sec);
         art.appendChild(sub);
       }
+      for (const zone of item.zones ?? []) {
+        const sub = h('div', 'q-sub');
+        sub.appendChild(h('h4', undefined, zone.title));
+        fillBlock(sub, zone);
+        for (const sec of zone.sections ?? []) {
+          const inner = h('div', 'q-sub');
+          inner.appendChild(h('h4', undefined, sec.title));
+          fillBlock(inner, sec);
+          sub.appendChild(inner);
+        }
+        art.appendChild(sub);
+      }
       section.appendChild(art);
     }
     wrap.appendChild(section);

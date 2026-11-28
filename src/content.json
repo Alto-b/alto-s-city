@@ -229,61 +229,119 @@
       "height": 24
     },
     {
-      "id": "gamer",
-      "district": "passions",
-      "side": "left",
-      "at": 190,
-      "kicker": "Passion",
-      "title": "Gamer",
-      "body": [
-        "Games are where I switch off, and where I pick up a taste for fast, polished interaction."
-      ],
-      "color": "#8a4fd0",
-      "height": 14
-    },
-    {
-      "id": "garage",
+      "id": "home",
       "district": "passions",
       "side": "right",
-      "at": 212,
-      "kicker": "Passion · Biker & Car Enthusiast",
-      "title": "The Garage",
+      "at": 210,
+      "style": "home",
+      "kicker": "Passions",
+      "title": "Home",
       "body": [
-        "Two bikes, two cars, and the place they live."
+        "Gamer, biker and car enthusiast. Step inside and look around: the garage, a gamer den, living room, kitchen and bedroom."
       ],
-      "sections": [
+      "bullets": [
+        "Modifikasi Cartel: the garage",
+        "Gamer Den: PC and PlayStation",
+        "Living Room: about me",
+        "Kitchen: what I'm exploring",
+        "Bedroom: writing"
+      ],
+      "zones": [
         {
-          "title": "Yamaha FZ25",
-          "meta": "Bike",
+          "id": "garage",
+          "kicker": "Passion · Biker & Car Enthusiast",
+          "title": "Modifikasi Cartel",
           "body": [
-            "A 250 cc naked streetfighter."
+            "Two bikes, two cars, and the place they live."
+          ],
+          "sections": [
+            {
+              "title": "Yamaha FZ25",
+              "meta": "Bike",
+              "body": [
+                "A 250 cc naked streetfighter."
+              ]
+            },
+            {
+              "title": "KTM 390 Adventure",
+              "meta": "Bike · 2023",
+              "body": [
+                "A lightweight adventure tourer."
+              ]
+            },
+            {
+              "title": "Swift",
+              "meta": "Car · 2010",
+              "body": [
+                "A compact hatchback."
+              ]
+            },
+            {
+              "title": "Skoda vRS Mk1",
+              "meta": "Car · 2005",
+              "body": [
+                "A first-generation Skoda vRS."
+              ]
+            }
           ]
         },
         {
-          "title": "KTM 390 Adventure",
-          "meta": "Bike · 2023",
+          "id": "gamer",
+          "kicker": "Passion · Gamer",
+          "title": "Gamer Den",
           "body": [
-            "A lightweight adventure tourer."
+            "PC and PlayStation: where the late nights happen."
+          ],
+          "tags": [
+            "PC",
+            "PlayStation"
           ]
         },
         {
-          "title": "Swift",
-          "meta": "Car · 2010",
+          "id": "living",
+          "kicker": "Home",
+          "title": "Living Room",
+          "meta": "About me",
           "body": [
-            "A compact hatchback."
+            "I'm a Flutter Developer based in Bengaluru.",
+            "Over the last few years, I've been building Android and iOS applications, working on everything from UI development and state management to architecture, performance optimization, caching, and offline-first experiences.",
+            "I enjoy turning product ideas into reliable mobile experiences and figuring out how to make applications faster, simpler, and easier to maintain."
           ]
         },
         {
-          "title": "Skoda vRS Mk1",
-          "meta": "Car · 2005",
+          "id": "kitchen",
+          "kicker": "Home",
+          "title": "The Kitchen",
+          "meta": "What's cooking: currently exploring",
           "body": [
-            "A first-generation Skoda vRS."
+            "What I'm working on learning right now."
+          ],
+          "bullets": [
+            "Mobile performance optimization",
+            "Offline-first application design",
+            "Scalable Flutter architecture",
+            "Product engineering",
+            "Building better developer workflows"
+          ]
+        },
+        {
+          "id": "bedroom",
+          "kicker": "Home",
+          "title": "Bedroom",
+          "meta": "Writing",
+          "body": [
+            "Occasionally writing about what I learn along the way."
+          ],
+          "links": [
+            {
+              "label": "Medium",
+              "url": "https://medium.com/@altob282"
+            }
           ]
         }
       ],
-      "color": "#4a4f5c",
-      "height": 8,
-      "style": "garage"
+      "color": "#ded8cc",
+      "height": 4
     },
     {
       "id": "contact",
