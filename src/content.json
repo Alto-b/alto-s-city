@@ -4,37 +4,36 @@
   "role": "Mobile Engineer · Flutter · Android & iOS",
   "location": "Bengaluru, India",
   "intro": "Building mobile applications, solving product problems, and occasionally writing about what I learn along the way.",
-  "length": 275,
   "districts": [
     {
       "id": "education",
       "label": "Education",
-      "at": 22
+      "p": 0.125
     },
     {
       "id": "experience",
       "label": "Experience",
-      "at": 50
+      "p": 0.375
     },
     {
       "id": "projects",
       "label": "Projects",
-      "at": 140
+      "p": 0.569
+    },
+    {
+      "id": "codefascia",
+      "label": "CodeFascia",
+      "p": 0.625
     },
     {
       "id": "skills",
       "label": "Skills",
-      "at": 170
+      "p": 0.681
     },
     {
       "id": "passions",
       "label": "Passions",
-      "at": 190
-    },
-    {
-      "id": "contact",
-      "label": "Contact",
-      "at": 250
+      "p": 0.875
     }
   ],
   "items": [
@@ -42,7 +41,7 @@
       "id": "igcas",
       "district": "education",
       "side": "left",
-      "at": 22,
+      "at": 24,
       "kicker": "Education · 2020–2023",
       "title": "Indira Gandhi College",
       "meta": "Bachelor of Computer Applications, Artificial Intelligence · 2020 – 2023",
@@ -50,13 +49,14 @@
         "Indira Gandhi College of Arts and Science — where the foundations of computing and AI were laid."
       ],
       "color": "#6b4fa8",
-      "height": 16
+      "height": 16,
+      "road": "edu"
     },
     {
       "id": "webskie",
       "district": "experience",
       "side": "right",
-      "at": 50,
+      "at": 26,
       "kicker": "Experience · 2023–2024",
       "title": "Webskie Informatics",
       "meta": "Flutter Developer · Full-time · Jun 2023 – May 2024 · Kerala (Hybrid)",
@@ -68,13 +68,14 @@
         "Web Development"
       ],
       "color": "#2f7f86",
-      "height": 20
+      "height": 20,
+      "road": "exp"
     },
     {
       "id": "gostops",
       "district": "experience",
       "side": "left",
-      "at": 72,
+      "at": 52,
       "kicker": "Experience · 2024–2026",
       "title": "goSTOPS",
       "meta": "Flutter Developer · Full-time · May 2024 – Sep 2026 · Bengaluru (On-site)",
@@ -86,14 +87,15 @@
         "Application Architecture"
       ],
       "color": "#c2704a",
-      "height": 26
+      "height": 26,
+      "road": "exp"
     },
     {
       "id": "codefascia-co",
-      "district": "experience",
+      "district": "codefascia",
       "side": "right",
-      "at": 100,
-      "kicker": "Experience · 2022–Present",
+      "at": 45,
+      "kicker": "CodeFascia",
       "title": "CodeFascia",
       "meta": "Founder · Self-employed · Jan 2022 – Present · Kochi (Remote)",
       "body": [
@@ -106,13 +108,14 @@
       ],
       "color": "#1d3b63",
       "height": 58,
-      "style": "campus"
+      "style": "campus",
+      "road": "campus"
     },
     {
       "id": "projects",
       "district": "projects",
       "side": "left",
-      "at": 140,
+      "at": 25,
       "kicker": "Projects",
       "title": "Things I've Built",
       "body": [
@@ -206,13 +209,14 @@
       "color": "#4d63b8",
       "height": 22,
       "width": 16,
-      "depth": 16
+      "depth": 16,
+      "road": "north"
     },
     {
       "id": "skills",
       "district": "skills",
-      "side": "right",
-      "at": 170,
+      "side": "left",
+      "at": 66,
       "kicker": "Skills",
       "title": "What I Work With",
       "body": [
@@ -226,13 +230,14 @@
         "Clean Architecture · DDD · SOLID"
       ],
       "color": "#2a7f9a",
-      "height": 24
+      "height": 24,
+      "road": "north"
     },
     {
       "id": "home",
       "district": "passions",
-      "side": "right",
-      "at": 210,
+      "side": "left",
+      "at": 40,
       "style": "home",
       "kicker": "Passions",
       "title": "Home",
@@ -341,38 +346,8 @@
         }
       ],
       "color": "#ded8cc",
-      "height": 4
-    },
-    {
-      "id": "contact",
-      "district": "contact",
-      "side": "end",
-      "at": 250,
-      "kicker": "Contact",
-      "title": "Say Hello",
-      "body": [
-        "Always up for talking mobile products, Flutter, and good engineering."
-      ],
-      "links": [
-        {
-          "label": "Email",
-          "url": "mailto:altob282@gmail.com"
-        },
-        {
-          "label": "LinkedIn",
-          "url": "https://www.linkedin.com/in/alto-b-puthethu/"
-        },
-        {
-          "label": "GitHub",
-          "url": "https://github.com/Alto-b"
-        },
-        {
-          "label": "Medium",
-          "url": "https://medium.com/@altob282"
-        }
-      ],
-      "color": "#3aa88f",
-      "height": 28
+      "height": 4,
+      "road": "homeRoad"
     }
   ]
 }

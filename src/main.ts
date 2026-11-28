@@ -3,6 +3,7 @@ import { content, type Item, type Zone } from './content';
 import { FreeControls } from './controls/free';
 import type { Box } from './scene/buildings';
 import { CAMPUS_X0, STREET_HALF } from './scene/buildings';
+import { LOOP_HALF, loopProgress, ROADS, START, toWorld } from './scene/layout';
 import { createWorld } from './scene/world';
 import { createCard } from './ui/card';
 import { h } from './ui/dom';
@@ -42,8 +43,10 @@ if (!world) {
   boot(world);
 }
 
-/** Where to stand, and which way to face, to look at a building from the street. */
-function viewFor(it: Item): { x: number; z: number; yaw: number; pitch: number; via: { x: number; z: number }[] } {
+type View = { x: number; z: number; yaw: number; pitch: number; via: { x: number; z: number }[] };
+
+/** Where to stand and face to look at a building, in its road's street-local space. */
+function localView(it: Item): View {
   if (it.style === 'campus') {
     // Down the branch road onto the plaza, facing the main tower.
     return { x: CAMPUS_X0 + 18, z: -it.at, yaw: -Math.PI / 2, pitch: 0.16, via: [{ x: 0, z: -it.at }] };
@@ -58,15 +61,60 @@ function viewFor(it: Item): { x: number; z: number; yaw: number; pitch: number; 
   return { x: 0, z: -it.at + dist, yaw: Math.atan2(-aimX, dist), pitch: 0.08, via: [] };
 }
 
+/** The same view in world space (the road frame is a quarter turn + a translation). */
+function viewFor(it: Item): View {
+  const r = ROADS[it.road];
+  const v = localView(it);
+  const p = toWorld(r, v.x, v.z);
+  return { x: p.x, z: p.z, yaw: v.yaw + r.theta, pitch: v.pitch, via: v.via.map((q) => toWorld(r, q.x, q.z)) };
+}
+
+/** A point on the loop's centre line at progress p (0..1, clockwise from the south-east corner). */
+function loopPoint(p: number): { x: number; z: number } {
+  const H = LOOP_HALF;
+  const s = (((p % 1) + 1) % 1) * 8 * H;
+  if (s < 2 * H) return { x: H - s, z: H };
+  if (s < 4 * H) return { x: -H, z: H - (s - 2 * H) };
+  if (s < 6 * H) return { x: -H + (s - 4 * H), z: -H };
+  return { x: H, z: -H + (s - 6 * H) };
+}
+
+/** Walk-around route along the loop (the shorter way) from where you are to the loop point nearest the target. */
+function loopRoute(fx: number, fz: number, tx: number, tz: number): { x: number; z: number }[] {
+  const p0 = loopProgress(fx, fz);
+  const p1 = loopProgress(tx, tz);
+  let d = p1 - p0;
+  if (d > 0.5) d -= 1;
+  if (d < -0.5) d += 1;
+  const pts = [loopPoint(p0)];
+  const corners: number[] = [];
+  for (let k = -4; k <= 8; k++) {
+    const c = k * 0.25;
+    const t = (c - p0) / (d || 1);
+    if (t > 0.001 && t < 0.999) corners.push(c);
+  }
+  corners.sort((a, b) => Math.abs(a - p0) - Math.abs(b - p0));
+  for (const c of corners) pts.push(loopPoint(c));
+  pts.push(loopPoint(p1));
+  return pts;
+}
+
 function boot(w: ReturnType<typeof createWorld>): void {
-  const bounds: Box = { minX: -40, maxX: CAMPUS_X0 + 75, minZ: -(content.length - 12), maxZ: 12 };
+  const bounds: Box = { minX: -175, maxX: 175, minZ: -175, maxZ: 175 };
   const ctl = new FreeControls(canvas, ui, w.boxes, bounds);
+  ctl.x = START.x;
+  ctl.z = START.z;
+  ctl.yaw = START.yaw;
   const card = createCard(ui);
+  /** Walk to a building along the loop, then down its road, so you never cut through the park or other buildings. */
+  const glideToItem = (it: Item) => {
+    const v = viewFor(it);
+    const target = v.via[0] ?? v;
+    ctl.glideTo(v.x, v.z, v.yaw, v.pitch, [...loopRoute(ctl.x, ctl.z, target.x, target.z), ...v.via]);
+  };
   const hud = createHud(ui, content, (districtId) => {
     const it = content.items.find((i) => i.district === districtId);
-    if (!it) return;
-    const v = viewFor(it);
-    ctl.glideTo(v.x, v.z, v.yaw, v.pitch, v.via);
+    if (it) glideToItem(it);
   });
 
   // Intro overlay
@@ -123,8 +171,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
     }
     const idx = ctl.pointerLocked ? w.pick(0, 0) : w.pick((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     if (idx === null) return;
-    const v = viewFor(content.items[idx]);
-    ctl.glideTo(v.x, v.z, v.yaw, v.pitch, v.via);
+    glideToItem(content.items[idx]);
   };
 
   if (import.meta.env.DEV) {
@@ -201,8 +248,13 @@ function boot(w: ReturnType<typeof createWorld>): void {
     w.update(ctl.x, ctl.z, ctl.yaw, ctl.pitch, bob);
     w.render();
 
-    const here = content.districts.filter((d) => d.at - 14 <= -ctl.z).pop();
-    hud.update(-ctl.z, here ? here.id : null);
+    const progress = loopProgress(ctl.x, ctl.z);
+    let near: { id: string; d: number } | null = null;
+    for (const d of content.districts) {
+      const dd = Math.abs(d.p - progress);
+      if (!near || dd < near.d) near = { id: d.id, d: dd };
+    }
+    hud.update(progress, near && near.d < 0.07 ? near.id : null);
 
     // Adaptive quality: if the first seconds of walking are slow, drop the pixel ratio.
     if (qualityFrames >= 0 && qualityFrames < 90) {

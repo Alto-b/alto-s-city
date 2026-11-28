@@ -22,7 +22,10 @@ export interface Zone extends Block {
 export interface Item extends Block {
   id: string;
   district: string;
+  /** Which road frame the building stands on (see scene/layout.ts). */
+  road: string;
   side: 'left' | 'right' | 'end';
+  /** Distance along that road. */
   at: number;
   kicker: string;
   title: string;
@@ -41,7 +44,8 @@ export interface Item extends Block {
 export interface District {
   id: string;
   label: string;
-  at: number;
+  /** Position along the loop for the map, 0..1 (clockwise from the start). */
+  p: number;
 }
 
 export interface Content {
@@ -50,7 +54,6 @@ export interface Content {
   role: string;
   location: string;
   intro: string;
-  length: number;
   districts: District[];
   items: Item[];
 }
