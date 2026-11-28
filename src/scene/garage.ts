@@ -118,12 +118,12 @@ export interface GarageOpts {
   rightWall: boolean;
 }
 
-export const GARAGE_W = 30;
+export const GARAGE_W = 16;
 export const GARAGE_D = 16;
-export const GARAGE_H = 8;
+export const GARAGE_H = 3.9;
 
 /**
- * A walkable open-front garage: roller shutters, workbench and tools, ceiling lights, 2 cars and 2 bikes inside.
+ * A walkable open-front garage (a single wide bay): roller shutter, workbench and tools, ceiling lights, 2 cars and 2 bikes inside.
  * Built into `ctx` (canonical frame, front faces +z) centred at x = ox.
  */
 export function addGarage(ctx: Ctx, o: GarageOpts): void {
@@ -147,33 +147,29 @@ export function addGarage(ctx: Ctx, o: GarageOpts): void {
     add(unitBox, wallMat, [0.6, H, D], [sx * (W / 2 - 0.3), H / 2, 0]);
     solid(sx * (W / 2 - 0.3), 0, 0.3, D / 2);
   }
-  add(unitBox, darkMat, [W + 2, 0.7, D + 3], [0, H + 0.35, 1.5]);
-  add(unitBox, darkMat, [W, 1.8, 0.8], [0, H - 0.9, D / 2 - 0.4]);
-  add(unitBox, darkMat, [0.6, H, 0.6], [0, H / 2, D / 2 - 0.3]);
-  solid(0, D / 2 - 0.3, 0.3, 0.3);
-  add(unitBox, accent, [W, 0.12, 0.12], [0, H - 1.85, D / 2 + 0.02]); // glowing trim under the beam
+  add(unitBox, darkMat, [W + 1, 0.4, D + 3], [-0.5, H + 0.2, 1.5]); // slim roof; no overhang on the house side
+  add(unitBox, darkMat, [W, 1.0, 0.8], [0, H - 0.5, D / 2 - 0.4]); // slim beam: a tall (2.9 m) opening
+  add(unitBox, accent, [W, 0.12, 0.12], [0, H - 1.05, D / 2 + 0.02]); // glowing trim under the beam
 
-  // Rolled-up shutters over each bay.
-  for (const sx of [-1, 1]) {
-    const sh = add(cyl, new THREE.MeshLambertMaterial({ color: 0x9aa0ab }), [0.5, W / 2 - 1.5, 0.5], [sx * W * 0.25, H - 2.3, D / 2 - 0.6]);
-    sh.rotation.z = Math.PI / 2;
-  }
+  // One rolled-up shutter across the single wide opening.
+  const sh = add(cyl, new THREE.MeshLambertMaterial({ color: 0x9aa0ab }), [0.28, W - 2, 0.28], [0, H - 1.3, D / 2 - 0.6]);
+  sh.rotation.z = Math.PI / 2;
 
   // Signage on the beam.
   const signMat = new THREE.MeshBasicMaterial({ map: signTexture(o.signText), transparent: true });
-  add(unitPlane, signMat, [14, 14 * (160 / 1024), 1], [0, H - 0.9, D / 2 + 0.03]);
+  add(unitPlane, signMat, [6.0, 6.0 * (160 / 1024), 1], [0, H - 0.5, D / 2 + 0.03]);
 
   // Ceiling light strips (always-on emissive).
   const tube = new THREE.MeshBasicMaterial({ color: 0xfff3c8 });
-  for (const lx of [-8, 8]) for (const lz of [-3, 3]) add(unitBox, tube, [7, 0.1, 0.4], [lx, H - 0.08, lz]);
+  for (const lx of [-3.6, 3.6]) for (const lz of [-3, 3]) add(unitBox, tube, [5, 0.1, 0.4], [lx, H - 0.08, lz]);
 
   // Tool wall, workbench, drums, tyres.
-  add(unitPlane, new THREE.MeshBasicMaterial({ map: pegboardTexture() }), [W - 6, (W - 6) / 4, 1], [0, 3.6, -D / 2 + 0.62]);
+  add(unitPlane, new THREE.MeshBasicMaterial({ map: pegboardTexture() }), [9, 2.25, 1], [0, 2.3, -D / 2 + 0.62]);
   const bench = new THREE.MeshLambertMaterial({ color: 0x6b4a2a });
-  add(unitBox, bench, [7, 0.18, 1.5], [0, 1.0, -D / 2 + 1.5]);
-  for (const sx of [-3.2, 3.2]) add(unitBox, darkMat, [0.2, 1.0, 1.3], [sx, 0.5, -D / 2 + 1.5]);
-  solid(0, -D / 2 + 1.5, 3.6, 0.8);
-  add(unitBox, new THREE.MeshLambertMaterial({ color: 0xc0392b }), [1.2, 0.5, 0.6], [1.5, 1.34, -D / 2 + 1.5]); // toolbox
+  add(unitBox, bench, [6, 0.18, 1.5], [0, 1.0, -D / 2 + 1.5]);
+  for (const sx of [-2.7, 2.7]) add(unitBox, darkMat, [0.2, 1.0, 1.3], [sx, 0.5, -D / 2 + 1.5]);
+  solid(0, -D / 2 + 1.5, 3.1, 0.8);
+  add(unitBox, new THREE.MeshLambertMaterial({ color: 0xc0392b }), [1.2, 0.5, 0.6], [1.2, 1.34, -D / 2 + 1.5]); // toolbox
   for (const [i, c] of [0xc0392b, 0x2e6fbf].entries()) add(cyl, new THREE.MeshLambertMaterial({ color: c }), [0.42, 1.0, 0.42], [W / 2 - 1.6, 0.5, -D / 2 + 1.2 + i * 1.0]);
   solid(W / 2 - 1.6, -D / 2 + 1.7, 0.5, 1.0);
   const tyreMat = new THREE.MeshLambertMaterial({ color: 0x15151a });
@@ -187,10 +183,10 @@ export function addGarage(ctx: Ctx, o: GarageOpts): void {
     ctx.g.add(obj);
     solid(lx, lz, hx, hz);
   };
-  park(swift(), -10.8, 0.8, 0.08, 0.95, 1.9);
-  park(skodaVrs(), -5.2, 0.4, -0.06, 1.0, 2.26);
-  park(yamahaFz25(), 5.8, 1.4, 0.35, 0.45, 1.0);
-  park(ktm390Adv(), 10.2, 1.0, -0.3, 0.5, 1.08);
+  park(swift(), -5.0, 0.8, 0.08, 0.95, 1.9);
+  park(skodaVrs(), -1.9, 0.4, -0.06, 1.0, 2.26);
+  park(yamahaFz25(), 2.0, 1.4, 0.35, 0.45, 1.0);
+  park(ktm390Adv(), 5.0, 1.0, -0.3, 0.5, 1.08);
 }
 
 /** Roadside "MODIFIKASI CARTEL" sign on a post, to be placed by the caller (returns the mesh + material). */

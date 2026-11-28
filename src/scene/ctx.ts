@@ -7,6 +7,7 @@ export const cyl = new THREE.CylinderGeometry(1, 1, 1, 16);
 export const sphere = new THREE.SphereGeometry(1, 12, 8);
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export const FLOOR = 0.12; // top of the floor slab
+export const HOME_H = 4.4; // house ceiling height (taller than the garage)
 
 const litCache = new Map<string, THREE.MeshLambertMaterial>();
 /** Material that keeps interior surfaces readable at night (a lit room) without any real lights. */

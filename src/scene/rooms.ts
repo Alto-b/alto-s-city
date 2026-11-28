@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvas, cyl, FLOOR, furn, glow, lit, sphere, tex, unitBox, unitPlane, type Ctx } from './ctx';
+import { canvas, cyl, FLOOR, furn, glow, HOME_H, lit, sphere, tex, unitBox, unitPlane, type Ctx } from './ctx';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Textures (small canvases, created once per kind)
@@ -237,7 +237,7 @@ function disc(ctx: Ctx, m: THREE.Material, x: number, y: number, z: number, r: n
 
 /** A flat ceiling under the roof slab so interiors are not a black void. */
 function ceiling(ctx: Ctx, x0: number, x1: number, z0: number, z1: number, color: number, k = 0.55): void {
-  const m = ctx.add(unitPlane, lit(color, k), [x1 - x0, z1 - z0, 1], [(x0 + x1) / 2, 3.79, (z0 + z1) / 2]);
+  const m = ctx.add(unitPlane, lit(color, k), [x1 - x0, z1 - z0, 1], [(x0 + x1) / 2, HOME_H - 0.01, (z0 + z1) / 2]);
   m.rotation.x = Math.PI / 2;
 }
 
@@ -247,8 +247,18 @@ function panel(ctx: Ctx, color: number, x: number, y: number, z: number, w: numb
   m.rotation.y = rotY;
 }
 
+/** Warm cove light running along the top edge of a room's walls. */
+function cove(ctx: Ctx, x0: number, x1: number, z0: number, z1: number, color = 0xffd9a8): void {
+  const y = HOME_H - 0.14;
+  const m = glow(color);
+  ctx.add(unitBox, m, [x1 - x0, 0.06, 0.08], [(x0 + x1) / 2, y, z0]);
+  ctx.add(unitBox, m, [x1 - x0, 0.06, 0.08], [(x0 + x1) / 2, y, z1]);
+  ctx.add(unitBox, m, [0.08, 0.06, z1 - z0], [x0, y, (z0 + z1) / 2]);
+  ctx.add(unitBox, m, [0.08, 0.06, z1 - z0], [x1, y, (z0 + z1) / 2]);
+}
+
 /** Ceiling light panel (always-on emissive). */
-function ceilingLight(ctx: Ctx, x: number, z: number, w: number, d: number, color = 0xfff1cf, y = 3.74): void {
+function ceilingLight(ctx: Ctx, x: number, z: number, w: number, d: number, color = 0xfff1cf, y = HOME_H - 0.06): void {
   ctx.add(unitBox, glow(color), [w, 0.06, d], [x, y, z]);
 }
 
@@ -274,8 +284,8 @@ export function buildLiving(ctx: Ctx): void {
   ctx.add(unitBox, dark, [2.2, 1.25, 0.08], [11.5, 1.6, -0.8]);
   flat(ctx, screenMat('nature'), 11.5, 1.6, -0.755, 2.08, 1.13);
   // Bookshelf beside the doorway.
-  furn(ctx, woodDark, 3.7, -0.6, 2.3, 0.4, 2.1, F, true);
-  flat(ctx, booksMat(), 3.7, 1.2, -0.39, 2.2, 1.95);
+  furn(ctx, woodDark, 3.7, -0.6, 2.3, 0.4, 3.0, F, true);
+  flat(ctx, booksMat(), 3.7, 1.62, -0.39, 2.2, 2.85);
 
   // Sofa facing the TV, coffee table, armchair.
   furn(ctx, sofaMat, 11.5, 3.9, 3.4, 1.0, 0.45, F, true);
@@ -299,6 +309,7 @@ export function buildLiving(ctx: Ctx): void {
   flat(ctx, posterMat('adv'), 2.55, 1.9, 6.4, 0.9, 1.35, Math.PI / 2);
   flat(ctx, posterMat('abstract'), 2.55, 1.9, 0.9, 0.9, 1.35, Math.PI / 2);
   ceiling(ctx, 2.3, 16, -0.85, 7.6, 0xf4efe6);
+  cove(ctx, 2.35, 15.95, -0.8, 7.5);
   ceilingLight(ctx, 9, 3.4, 3.2, 1.2);
   ceilingLight(ctx, 9, 6.2, 2.2, 0.6, 0xffe2b8);
 }
@@ -338,7 +349,7 @@ export function buildKitchen(ctx: Ctx): void {
     disc(ctx, lit(0xa85a3a, 0.4), 22.0 + sx, F + 0.7, 4.3, 0.2, 0.06);
     disc(ctx, dark(), 22.0 + sx, F + 0.35, 4.3, 0.03, 0.7);
     disc(ctx, glow(0xffd9a0), 22.0 + sx, 2.75, 3.3, 0.14, 0.18);
-    disc(ctx, dark(), 22.0 + sx, 3.3, 3.3, 0.008, 1.0);
+    disc(ctx, dark(), 22.0 + sx, (2.85 + HOME_H) / 2, 3.3, 0.008, HOME_H - 2.85);
   }
   // Small dining table by the front window.
   disc(ctx, lit(0x8a6a48, 0.4), 18.6, F + 0.75, 6.3, 0.6, 0.05);
@@ -349,6 +360,7 @@ export function buildKitchen(ctx: Ctx): void {
     furn(ctx, dark(), cx, cz, 0.05, 0.05, 0.45, F);
   }
   ceiling(ctx, 16, 27.6, -0.85, 7.6, 0xf4efe6);
+  cove(ctx, 16.05, 27.5, -0.8, 7.5);
   ceilingLight(ctx, 22, 3.3, 3.6, 0.7, 0xfff7e6);
   ceilingLight(ctx, 21, 6.4, 2.4, 0.5, 0xfff7e6);
 }
@@ -397,6 +409,7 @@ export function buildBedroom(ctx: Ctx): void {
   // Poster + ceiling light.
   flat(ctx, posterMat('adv'), 14.4, 1.9, -3.4, 0.9, 1.35, Math.PI / 2);
   ceiling(ctx, 14.15, 27.6, -7.6, -1.15, 0xf1e8dc);
+  cove(ctx, 14.25, 27.5, -7.5, -1.25, 0xffcf9a);
   ceilingLight(ctx, 21, -4.4, 2.6, 0.9, 0xffe2b8);
 }
 
@@ -410,15 +423,15 @@ export function buildGamer(ctx: Ctx): void {
   const deskMat = lit(0x1a1b22, 0.5);
 
   // RGB edge strips around the ceiling.
-  ctx.add(unitBox, glow(0xff3dd0), [11.5, 0.05, 0.05], [8.05, 3.7, -7.55]);
-  ctx.add(unitBox, glow(0x3dd8ff), [0.05, 0.05, 6.4], [2.35, 3.7, -4.4]);
-  ctx.add(unitBox, glow(0xb57bff), [0.05, 0.05, 6.4], [13.75, 3.7, -4.4]);
+  ctx.add(unitBox, glow(0xff3dd0), [11.5, 0.05, 0.05], [8.05, HOME_H - 0.1, -7.55]);
+  ctx.add(unitBox, glow(0x3dd8ff), [0.05, 0.05, 6.4], [2.35, HOME_H - 0.1, -4.4]);
+  ctx.add(unitBox, glow(0xb57bff), [0.05, 0.05, 6.4], [13.75, HOME_H - 0.1, -4.4]);
   ceiling(ctx, 2.3, 13.85, -7.6, -1.15, 0x14151f, 0.6);
-  panel(ctx, 0x262a52, 8.05, 1.95, -7.58, 11.5, 3.7, 0); // back wall
-  panel(ctx, 0x262a52, 2.3, 1.95, -4.4, 6.4, 3.7, Math.PI / 2); // left wall
-  panel(ctx, 0x262a52, 13.84, 1.95, -4.4, 6.4, 3.7, -Math.PI / 2); // TV wall
-  panel(ctx, 0x262a52, 4.15, 1.95, -1.16, 3.7, 3.7, Math.PI); // partition, either side of the door
-  panel(ctx, 0x262a52, 10.95, 1.95, -1.16, 5.8, 3.7, Math.PI);
+  panel(ctx, 0x262a52, 8.05, HOME_H / 2, -7.58, 11.5, HOME_H, 0); // back wall
+  panel(ctx, 0x262a52, 2.3, HOME_H / 2, -4.4, 6.4, HOME_H, Math.PI / 2); // left wall
+  panel(ctx, 0x262a52, 13.84, HOME_H / 2, -4.4, 6.4, HOME_H, -Math.PI / 2); // TV wall
+  panel(ctx, 0x262a52, 4.15, HOME_H / 2, -1.16, 3.7, HOME_H, Math.PI); // partition, either side of the door
+  panel(ctx, 0x262a52, 10.95, HOME_H / 2, -1.16, 5.8, HOME_H, Math.PI);
   ceilingLight(ctx, 8, -4.4, 3.0, 0.35, 0x8a6bff);
   ceilingLight(ctx, 6.4, -6.5, 2.0, 0.1, 0x3dd8ff);
 
@@ -517,7 +530,7 @@ export function buildGamer(ctx: Ctx): void {
   ng.shadowColor = '#ff3dd0';
   ng.shadowBlur = 14;
   ng.fillStyle = '#ffd6f5';
-  ng.fillText('PLAYER ONE', 128, 34);
+  ng.fillText('TEAM 365', 128, 34);
   flat(ctx, new THREE.MeshBasicMaterial({ map: tex(nc), transparent: true }), 2.4, 2.5, -4.2, 2.4, 0.6, Math.PI / 2);
   flat(ctx, posterMat('synth'), 3.6, 2.5, -7.5, 0.85, 1.25);
   flat(ctx, posterMat('abstract'), 9.6, 2.5, -7.5, 0.85, 1.25);
