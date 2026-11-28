@@ -48,6 +48,11 @@ function viewFor(it: Item): { x: number; z: number; yaw: number; pitch: number; 
     // Down the branch road onto the plaza, facing the main tower.
     return { x: CAMPUS_X0 + 18, z: -it.at, yaw: -Math.PI / 2, pitch: 0.16, via: [{ x: 0, z: -it.at }] };
   }
+  if (it.style === 'garage') {
+    // Out on the apron, facing into the open bays.
+    const dir = it.side === 'left' ? -1 : 1;
+    return { x: dir * (STREET_HALF + 9), z: -it.at, yaw: -dir * (Math.PI / 2), pitch: 0.04, via: [{ x: 0, z: -it.at }] };
+  }
   const dist = it.side === 'end' ? 22 : 11;
   const aimX = it.side === 'left' ? -STREET_HALF : it.side === 'right' ? STREET_HALF : 0;
   return { x: 0, z: -it.at + dist, yaw: Math.atan2(-aimX, dist), pitch: 0.08, via: [] };
@@ -127,7 +132,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
   const GAZE_MAX = 90;
   const GAZE_GRACE_MS = 900;
   /** How close you must be (distance to the building's footprint) for its card to show when looked at. */
-  const gazeRange = (it: Item) => (it.style === 'campus' ? 16 : it.side === 'end' ? 16 : 12);
+  const gazeRange = (it: Item) => (it.style === 'campus' || it.style === 'garage' || it.side === 'end' ? 16 : 12);
   const distTo = (i: number) =>
     Math.min(
       ...w.buildings[i].boxes.map((b) =>

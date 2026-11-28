@@ -25,8 +25,8 @@ export interface Item extends Block {
   /** Overrides for the footprint (width along the street face, depth away from it). */
   width?: number;
   depth?: number;
-  /** 'campus' = a multi-building complex on a branch road (see buildCampus). */
-  style?: 'campus';
+  /** 'campus' = multi-building complex on a branch road; 'garage' = walkable garage with vehicles. */
+  style?: 'campus' | 'garage';
 }
 
 export interface District {

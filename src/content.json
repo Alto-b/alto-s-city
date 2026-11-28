@@ -242,30 +242,48 @@
       "height": 14
     },
     {
-      "id": "biker",
+      "id": "garage",
       "district": "passions",
       "side": "right",
-      "at": 206,
-      "kicker": "Passion",
-      "title": "Biker",
+      "at": 212,
+      "kicker": "Passion · Biker & Car Enthusiast",
+      "title": "The Garage",
       "body": [
-        "Two wheels, open road, and a good reason to log off."
+        "Two bikes, two cars, and the place they live."
       ],
-      "color": "#d0733a",
-      "height": 12
-    },
-    {
-      "id": "cars",
-      "district": "passions",
-      "side": "left",
-      "at": 222,
-      "kicker": "Passion",
-      "title": "Car Enthusiast",
-      "body": [
-        "Engines, design and the details that make a machine feel right."
+      "sections": [
+        {
+          "title": "Yamaha FZ25",
+          "meta": "Bike",
+          "body": [
+            "A 250 cc naked streetfighter."
+          ]
+        },
+        {
+          "title": "KTM 390 Adventure",
+          "meta": "Bike · 2023",
+          "body": [
+            "A lightweight adventure tourer."
+          ]
+        },
+        {
+          "title": "Swift",
+          "meta": "Car · 2010",
+          "body": [
+            "A compact hatchback."
+          ]
+        },
+        {
+          "title": "Skoda vRS Mk1",
+          "meta": "Car · 2005",
+          "body": [
+            "A first-generation Skoda vRS."
+          ]
+        }
       ],
-      "color": "#c04545",
-      "height": 15
+      "color": "#4a4f5c",
+      "height": 8,
+      "style": "garage"
     },
     {
       "id": "contact",

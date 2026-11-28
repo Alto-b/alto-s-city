@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { content } from '../content';
 import { branchLampSpots, buildBuilding, buildCampus, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
 import { buildCars, buildGround, buildLamps, buildTrees } from './props';
+import { buildGarage } from './garage';
 import { createSky } from './sky';
 
 const EYE_HEIGHT = 1.7;
@@ -27,7 +28,11 @@ export function createWorld(canvas: HTMLCanvasElement) {
   scene.add(lamps.group, trees.group, cars.group);
 
   const windowInstances: WindowInstance[] = [];
-  const buildings: BuiltBuilding[] = items.map((item, i) => (item.style === 'campus' ? buildCampus : buildBuilding)(item, i, windowInstances));
+  const buildings: BuiltBuilding[] = items.map((item, i) => {
+    if (item.style === 'campus') return buildCampus(item, i, windowInstances);
+    if (item.style === 'garage') return buildGarage(item);
+    return buildBuilding(item, i, windowInstances);
+  });
   buildings.forEach((b) => scene.add(b.group));
   const boxes: Box[] = [...buildings.flatMap((b) => b.boxes), ...lamps.boxes, ...trees.boxes, ...cars.boxes];
   const windows = makeWindows(windowInstances);
