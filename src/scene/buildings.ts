@@ -224,6 +224,38 @@ function gostopsTexture(kind: 'panel' | 'wordmark' | 'hand'): THREE.CanvasTextur
   return toTexture(c);
 }
 
+/** Roof sign for an IT-services firm: dark panel, bold name, tracked descriptor. */
+function officeSignTexture(name: string, descriptor: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#0c1622';
+  g.beginPath();
+  g.roundRect(6, 6, 1012, 244, 30);
+  g.fill();
+  g.lineWidth = 7;
+  g.strokeStyle = '#3ad6c0';
+  g.stroke();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff';
+  let size = 118;
+  g.font = `800 ${size}px ${FONT}`;
+  while (g.measureText(name).width > 900 && size > 40) {
+    size -= 4;
+    g.font = `800 ${size}px ${FONT}`;
+  }
+  g.fillText(name, 512, 100);
+  g.fillStyle = '#3ad6c0';
+  g.font = `600 52px ${FONT}`;
+  g.fillText(descriptor.split('').join(' '), 512, 190);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 interface Spec {
   item: Item;
   windows: WindowInstance[];
@@ -243,7 +275,7 @@ interface Spec {
   roofSign?: THREE.Material;
   emblem?: THREE.Material;
   /** Optional brand theme: coloured fins, top band and awning stripes. */
-  theme?: 'gostops';
+  theme?: 'gostops' | 'office';
   emblemSize?: number;
   roofSignW?: number;
 }
@@ -251,6 +283,12 @@ interface Spec {
 function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   const { item, windows, rnd, W, D, H } = spec;
   const group = new THREE.Group();
+  // Office towers get near-continuous glass ribbons floor by floor; other buildings get a punched-window grid.
+  const office = spec.theme === 'office';
+  const colStep = office ? 2.2 : 2.4;
+  const rowStep = office ? 3.0 : 2.8;
+  const rowStart = office ? 5.0 : 7.6;
+  const paneScale = office ? new THREE.Vector3(2.0, 1.9, 1) : new THREE.Vector3(1.2, 1.6, 1);
   const base = new THREE.Color(spec.color);
   const glowK = 0; // walls are shaded by the scene lighting, like every other building
   const lam = (c: THREE.Color) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: glowK });
@@ -287,7 +325,7 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
 
   // Door, awning and sign on the front (+z in local space) face.
   const door = new THREE.Mesh(unitBox, accentMat);
-  door.scale.set(spec.doorW ?? 1.8, 2.8, 0.2);
+  door.scale.set(spec.doorW ?? 1.8, spec.theme === 'office' ? 3.2 : 2.8, 0.2);
   door.position.set(0, 1.4, D / 2 + 0.12); // front face stands clear of the plinth (D/2 + 0.15), so they don't z-fight
   group.add(door);
   const awning = new THREE.Mesh(unitBox, trim);
@@ -329,6 +367,49 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
     }
   }
 
+  if (spec.theme === 'office') {
+    const accentGlow = new THREE.MeshLambertMaterial({ color: 0x3ad6c0, emissive: 0x3ad6c0, emissiveIntensity: 0.9 });
+    const slab = new THREE.MeshLambertMaterial({ color: 0xcfd6dc, emissive: 0xcfd6dc, emissiveIntensity: 0.25 });
+    // floor slabs (spandrels) between the glass ribbons
+    for (let y = rowStart - rowStep / 2 + rowStep; y < H - 0.5; y += rowStep) {
+      const f = new THREE.Mesh(unitBox, slab);
+      f.scale.set(W + 0.1, 0.24, 0.2);
+      f.position.set(0, y, D / 2 + 0.06);
+      group.add(f);
+    }
+    // glass lobby and a teal-edged canopy
+    const lobby = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ color: 0x2a5a7a, transparent: true, opacity: 0.55 }));
+    lobby.scale.set(W - 1.2, 3.4, 1);
+    lobby.position.set(0, 2.2, D / 2 + 0.07);
+    group.add(lobby);
+    const edge = new THREE.Mesh(unitBox, accentGlow);
+    edge.scale.set(Math.min(W * 0.7, 14), 0.12, 0.12);
+    edge.position.set(0, 3.28, D / 2 + 1.62);
+    group.add(edge);
+    // roof crown + a satellite dish, antenna mast and a small plant room
+    const crown = new THREE.Mesh(unitBox, accentGlow);
+    crown.scale.set(W + 0.3, 0.3, D + 0.3);
+    crown.position.set(0, H + 0.15, 0);
+    group.add(crown);
+    const dishBase = new THREE.Mesh(unitCyl, trim);
+    dishBase.scale.set(0.2, 1.4, 0.2);
+    dishBase.position.set(W * 0.28, H + 0.9, -D * 0.15);
+    group.add(dishBase);
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe8ecef, emissive: 0xe8ecef, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
+    dish.scale.set(1.5, 0.7, 1.5);
+    dish.position.set(W * 0.28, H + 1.8, -D * 0.15);
+    dish.rotation.x = -0.9;
+    group.add(dish);
+    const mast = new THREE.Mesh(unitCyl, trim);
+    mast.scale.set(0.16, 7, 0.16);
+    mast.position.set(-W * 0.3, H + 3.8, D * 0.1);
+    group.add(mast);
+    const beacon = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: 0xff4d4d }));
+    beacon.scale.set(0.22, 0.22, 0.22);
+    beacon.position.set(-W * 0.3, H + 7.4, D * 0.1);
+    group.add(beacon);
+  }
+
   if (spec.strips) {
     for (const sx of [-1, 1]) {
       const strip = new THREE.Mesh(unitBox, accentMat);
@@ -340,7 +421,7 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   if (spec.roofSign) {
     const roofSign = new THREE.Mesh(unitPlane, spec.roofSign);
     roofSign.scale.set(spec.roofSignW ?? 20, (spec.roofSignW ?? 20) / 4, 1);
-    roofSign.position.set(0, H + 3.2, D / 2 - 1);
+    roofSign.position.set(0, H + (spec.theme === 'office' ? 4.2 : 3.2), D / 2 - 1);
     group.add(roofSign);
   }
   if (spec.emblem) {
@@ -356,14 +437,14 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
 
   // Windows on the front face, plus the requested side faces.
   const addFace = (faceW: number, localPos: (u: number, y: number) => THREE.Vector3, faceRotY: number) => {
-    const cols = Math.max(2, Math.floor((faceW - 2) / 2.4));
-    for (let y = 7.6; y < H - 1; y += 2.8) {
+    const cols = Math.max(2, Math.floor((faceW - (office ? 1.2 : 2)) / colStep));
+    for (let y = rowStart; y < H - 1; y += rowStep) {
       for (let c = 0; c < cols; c++) {
-        const u = (c - (cols - 1) / 2) * 2.4;
+        const u = (c - (cols - 1) / 2) * colStep;
         const m = new THREE.Matrix4().compose(
           localPos(u, y),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(0, faceRotY, 0)),
-          new THREE.Vector3(1.2, 1.6, 1),
+          paneScale,
         );
         windows.push({ matrix: m.premultiply(group.matrixWorld), lit: rnd() > 0.45 });
       }
@@ -413,6 +494,14 @@ export function buildBuilding(item: Item, index: number, windows: WindowInstance
     cz,
     rotY,
     sides,
+    ...(item.theme === 'office'
+      ? {
+          theme: 'office' as const,
+          sign: null, // the title lives on the roof only
+          roofSign: new THREE.MeshBasicMaterial({ map: officeSignTexture(item.title.split(' ')[0].toUpperCase(), (item.title.split(' ').slice(1).join(' ') || '').toUpperCase()), transparent: true }),
+          roofSignW: 12,
+        }
+      : {}),
     ...(themed
       ? {
           theme: 'gostops' as const,

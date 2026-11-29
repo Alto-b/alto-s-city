@@ -68,9 +68,10 @@
         "Mobile Applications",
         "Web Development"
       ],
-      "color": "#2f7f86",
-      "height": 15,
-      "road": "exp"
+      "color": "#3a5f80",
+      "height": 32,
+      "road": "exp",
+      "theme": "office"
     },
     {
       "id": "gostops",
