@@ -342,7 +342,7 @@ function buildCafe(): { group: THREE.Group; boxes: Box[] } {
     { a: -1.4, b: 1.4, y0: 0, y1: 2.7 },
     { a: 2.3, b: 5.4, y0: 0.9, y1: 2.7 },
   ]);
-  const mural = ctx.add(unitPlane, new THREE.MeshBasicMaterial({ map: cafeMural() }), [9.6, 2.8, 1], [0, 1.85, -4.53]);
+  const mural = ctx.add(unitPlane, new THREE.MeshBasicMaterial({ map: cafeMural() }), [11.4, 3.28, 1], [0, 0.12 + 1.64, -4.53]);
   mural.rotation.y = Math.PI; // faces out of the back wall
   // Roof, striped awning, neon sign.
   ctx.add(unitBox, lit(0x3a2a22, 0.4), [12.8, 0.3, 10.2], [0, H + 0.15, 0.4]);
