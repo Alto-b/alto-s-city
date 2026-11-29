@@ -4,6 +4,8 @@ import { h } from '../ui/dom';
 const RADIUS = 0.5;
 const WALK = 6;
 const SPRINT = 12;
+const JUMP_V = 6.4; // m/s take-off: about a 0.9 m hop
+const GRAVITY = 22;
 
 /**
  * Free first-person controls.
@@ -17,6 +19,9 @@ export class FreeControls {
   pitch = 0;
   enabled = false;
   moved = false;
+  /** Height above the ground while jumping (0 on the ground). */
+  jumpY = 0;
+  private jumpV = 0;
 
   private vx = 0;
   private vz = 0;
@@ -38,9 +43,26 @@ export class FreeControls {
     this.stickEl.appendChild(this.knobEl);
     ui.appendChild(this.stickEl);
 
+    // Touch jump button (hidden on devices with a fine pointer).
+    const jumpBtn = h('button', 'jump-btn', '⤒');
+    jumpBtn.type = 'button';
+    jumpBtn.setAttribute('aria-label', 'Jump');
+    jumpBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.jump();
+    });
+    ui.appendChild(jumpBtn);
+
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      if (e.code === 'Space') {
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        e.preventDefault();
+        if (!e.repeat) this.jump();
+        return;
+      }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
         this.keys.add(k);
         this.glide = null;
@@ -147,7 +169,22 @@ export class FreeControls {
     this.moved = true;
   }
 
+  /** Hop (only from the ground). */
+  jump(): void {
+    if (!this.enabled || this.jumpY > 0 || this.jumpV > 0) return;
+    this.jumpV = JUMP_V;
+    this.moved = true;
+  }
+
   update(dt: number): void {
+    if (this.jumpV !== 0 || this.jumpY > 0) {
+      this.jumpV -= GRAVITY * dt;
+      this.jumpY += this.jumpV * dt;
+      if (this.jumpY <= 0) {
+        this.jumpY = 0;
+        this.jumpV = 0;
+      }
+    }
     const k = this.keys;
     const s = this.stick;
     const turnKey = (k.has('arrowleft') ? 1 : 0) - (k.has('arrowright') ? 1 : 0);
@@ -246,6 +283,6 @@ export class FreeControls {
 
   /** Horizontal speed 0..1 for head-bob. */
   get speed(): number {
-    return Math.min(1, Math.hypot(this.vx, this.vz) / WALK);
+    return this.jumpY > 0 ? 0 : Math.min(1, Math.hypot(this.vx, this.vz) / WALK);
   }
 }

@@ -279,7 +279,8 @@ function boot(w: ReturnType<typeof createWorld>): void {
     } else openItem = null;
 
     const bob = reduceMotion ? 0 : Math.sin(now * 0.011) * 0.035 * ctl.speed;
-    w.update(ctl.x, ctl.z, ctl.yaw, ctl.pitch, bob);
+    const lift = bob + ctl.jumpY;
+    w.update(ctl.x, ctl.z, ctl.yaw, ctl.pitch, lift);
     w.render();
 
     mini.update(ctl.x, ctl.z, ctl.yaw);
