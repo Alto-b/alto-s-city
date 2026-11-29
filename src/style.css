@@ -148,3 +148,41 @@ body[data-mode='quick'] #quick { display: block; }
 }
 body.locked .cross { display: block; }
 body.locked canvas#c { cursor: none; }
+
+/* Minimap (corner, round, heading-up) + full map overlay */
+.minimap {
+  position: fixed; right: 18px; bottom: 76px; z-index: 4; width: 140px; height: 140px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35); background: #171428; cursor: pointer;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); transition: transform 0.15s, border-color 0.15s;
+}
+.minimap:hover { transform: scale(1.04); border-color: #5eead4; }
+.minimap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+body[data-mode='intro'] .minimap { opacity: 0; pointer-events: none; }
+
+.map-overlay {
+  position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+  background: rgba(8, 10, 22, 0.78); backdrop-filter: blur(8px);
+}
+.map-overlay.on { display: flex; }
+.map-panel { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; max-width: 96vw; max-height: 96vh; }
+.map-title { font-size: 0.9rem; color: var(--muted); letter-spacing: 0.04em; }
+.map-stage {
+  position: relative; height: min(76vh, 760px); aspect-ratio: 280 / 295; max-width: 94vw;
+  border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #171428;
+}
+.map-canvas { width: 100%; height: 100%; display: block; }
+.map-pin {
+  position: absolute; transform: translate(-50%, -50%); font: inherit; font-size: 0.78rem; font-weight: 700;
+  color: #06201c; background: var(--accent); border: 0; border-radius: 999px; padding: 0.3rem 0.7rem; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); white-space: nowrap;
+}
+.map-pin:hover { background: #8ff3e3; }
+.map-pin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.map-tag {
+  position: absolute; transform: translate(-50%, -50%); font-size: 0.7rem; color: #cfd6ea; background: rgba(8, 10, 22, 0.6);
+  padding: 0.15rem 0.5rem; border-radius: 6px; pointer-events: none; white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .minimap { width: 104px; height: 104px; right: 12px; bottom: 70px; }
+}

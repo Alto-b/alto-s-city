@@ -3,11 +3,12 @@ import { content, type Item, type Zone } from './content';
 import { FreeControls } from './controls/free';
 import type { Box } from './scene/buildings';
 import { CAMPUS_X0, STREET_HALF } from './scene/buildings';
-import { LOOP_HALF, loopProgress, ROADS, START, toWorld } from './scene/layout';
+import { LOOP_HALF, loopProgress, MAP, ROADS, START, toWorld } from './scene/layout';
 import { createWorld } from './scene/world';
 import { createCard } from './ui/card';
 import { h } from './ui/dom';
 import { createHud } from './ui/hud';
+import { createMinimap } from './ui/minimap';
 import { renderQuickView } from './ui/quick';
 
 type Mode = 'intro' | 'walk' | 'quick';
@@ -100,7 +101,7 @@ function loopRoute(fx: number, fz: number, tx: number, tz: number): { x: number;
 }
 
 function boot(w: ReturnType<typeof createWorld>): void {
-  const bounds: Box = { minX: -175, maxX: 175, minZ: -175, maxZ: 175 };
+  const bounds: Box = { minX: MAP.x0 - 10, maxX: MAP.x1 + 10, minZ: MAP.z0 - 10, maxZ: MAP.z1 + 10 };
   const ctl = new FreeControls(canvas, ui, w.boxes, bounds);
   ctl.x = START.x;
   ctl.z = START.z;
@@ -115,6 +116,19 @@ function boot(w: ReturnType<typeof createWorld>): void {
   const hud = createHud(ui, content, (districtId) => {
     const it = content.items.find((i) => i.district === districtId);
     if (it) glideToItem(it);
+  });
+
+  const mini = createMinimap(ui, {
+    buildings: w.buildings,
+    districts: content.districts,
+    onJump: (districtId) => {
+      const it = content.items.find((i) => i.district === districtId);
+      if (it) glideToItem(it);
+    },
+    onToggle: (open) => {
+      if (open && document.pointerLockElement) document.exitPointerLock();
+      if (!open && !window.matchMedia('(pointer: coarse)').matches) ctl.lockPointer();
+    },
   });
 
   // Intro overlay
@@ -248,6 +262,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
     w.update(ctl.x, ctl.z, ctl.yaw, ctl.pitch, bob);
     w.render();
 
+    mini.update(ctl.x, ctl.z, ctl.yaw);
     const progress = loopProgress(ctl.x, ctl.z);
     let near: { id: string; d: number } | null = null;
     for (const d of content.districts) {

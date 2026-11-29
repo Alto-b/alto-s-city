@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import type { Box } from './buildings';
 import { canvas, createCtx, cyl, FLOOR, FONT, furn, glow, lit, sphere, tex, unitBox, unitPlane } from './ctx';
 import { wall } from './home';
-import { LOOP_HALF } from './layout';
+import { INNER_HALF, LOOP_HALF } from './layout';
 import { mulberry32 } from './rng';
 
 const around = (x: number, z: number, hx: number, hz: number): Box => ({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
-const INNER = LOOP_HALF - 6 - 3.6; // inner edge of the loop's inner sidewalk (35.4)
+const INNER = INNER_HALF; // inner edge of the loop's inner sidewalk
+const K = INNER / 35.4; // everything in the park was designed for the larger loop; scale it
+const CAFE_X = 14;
+const CAFE_Z = -9;
 
 function stripedMat(a: string, b: string): THREE.MeshLambertMaterial {
   const [c, g] = canvas(128, 64);
@@ -62,7 +65,7 @@ function menuBoard(): THREE.MeshBasicMaterial {
 function buildGate(): { group: THREE.Group; boxes: Box[] } {
   const group = new THREE.Group();
   const boxes: Box[] = [];
-  const x = 24;
+  const x = GATE_X;
   const z0 = LOOP_HALF - 8.3;
   const z1 = LOOP_HALF + 8.3;
   const pillar = lit(0x2f3340, 0.45);
@@ -108,9 +111,13 @@ function buildGate(): { group: THREE.Group; boxes: Box[] } {
   return { group, boxes };
 }
 
+/** World footprint of the café (for the minimap). */
+export const CAFE_BOX: Box = { minX: CAFE_X - 4.8, maxX: CAFE_X + 4.8, minZ: CAFE_Z - 6, maxZ: CAFE_Z + 6 };
+export const GATE_X = LOOP_HALF - 18;
+
 /** A small walkable café on the east side of the park, its terrace facing the fountain. */
 function buildCafe(): { group: THREE.Group; boxes: Box[] } {
-  const { root, ctx } = createCtx(24, -18, -Math.PI / 2); // front (+z) faces -x, toward the fountain
+  const { root, ctx } = createCtx(CAFE_X, CAFE_Z, -Math.PI / 2); // front (+z) faces -x, toward the fountain
   const H = 3.4;
   const wallMat = lit(0xf0e6d4, 0.55);
   const brick = lit(0xa3573a, 0.45);
@@ -191,32 +198,32 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   grass.position.y = 0.012;
   group.add(grass);
   const stone = lit(0xbdb6a8, 0.45);
-  for (const [w, d] of [[INNER * 2, 5], [5, INNER * 2]]) {
+  for (const [w, d] of [[INNER * 2, 4], [4, INNER * 2]]) {
     const p = new THREE.Mesh(unitBox, stone);
     p.scale.set(w, 0.05, d);
     p.position.y = 0.035;
     group.add(p);
   }
   const plaza = new THREE.Mesh(cyl, lit(0xd3ccbc, 0.5));
-  plaza.scale.set(10.5, 0.06, 10.5);
+  plaza.scale.set(10.5 * K, 0.06, 10.5 * K);
   plaza.position.y = 0.04;
   group.add(plaza);
 
   // Fountain: stone basin, water, pedestal, upper bowl, a jet and droplets.
   const basin = new THREE.Mesh(cyl, lit(0x8d8579, 0.5));
-  basin.scale.set(4.4, 0.65, 4.4);
+  basin.scale.set(4.4 * K, 0.65, 4.4 * K);
   basin.position.y = 0.33;
   group.add(basin);
   const water = new THREE.Mesh(cyl, glow(0x62c6f0));
-  water.scale.set(3.9, 0.03, 3.9);
+  water.scale.set(3.9 * K, 0.03, 3.9 * K);
   water.position.y = 0.64;
   group.add(water);
   const ped = new THREE.Mesh(cyl, lit(0x9a9286, 0.5));
-  ped.scale.set(0.9, 1.7, 0.9);
+  ped.scale.set(0.7, 1.7, 0.7);
   ped.position.y = 1.0;
   group.add(ped);
   const bowl = new THREE.Mesh(cyl, lit(0xb3ab9d, 0.5));
-  bowl.scale.set(1.9, 0.22, 1.9);
+  bowl.scale.set(1.9 * K + 0.2, 0.22, 1.9 * K + 0.2);
   bowl.position.y = 1.85;
   group.add(bowl);
   const jet = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.2, 8), glow(0xcfeeff));
@@ -226,17 +233,17 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
     const a = (i / 10) * Math.PI * 2;
     const d = new THREE.Mesh(sphere, glow(0xbfe7ff));
     d.scale.set(0.09, 0.09, 0.09);
-    d.position.set(Math.cos(a) * 1.5, 1.7 + (i % 2) * 0.35, Math.sin(a) * 1.5);
+    d.position.set(Math.cos(a) * 1.3, 1.7 + (i % 2) * 0.35, Math.sin(a) * 1.3);
     group.add(d);
   }
-  boxes.push(around(0, 0, 4.6, 4.6));
+  boxes.push(around(0, 0, 4.6 * K, 4.6 * K));
 
   // Benches ringing the plaza, facing the fountain.
   const seat = lit(0x6b4a2a, 0.5);
   const iron = lit(0x2c2f38, 0.4);
   for (let k = 0; k < 8; k++) {
     const phi = (k / 8) * Math.PI * 2 + Math.PI / 8;
-    const r = 12.4;
+    const r = 12.4 * K;
     const b = new THREE.Group();
     b.position.set(Math.cos(phi) * r, 0, Math.sin(phi) * r);
     b.rotation.y = Math.atan2(-Math.cos(phi), -Math.sin(phi));
@@ -256,7 +263,7 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
 
   // Lamps along the two paths.
   const lampSpots: { x: number; z: number }[] = [];
-  for (const d of [-32, -22, 22, 32]) lampSpots.push({ x: d, z: 3.4 }, { x: d, z: -3.4 }, { x: 3.4, z: d }, { x: -3.4, z: d });
+  for (const d of [-18, -12, 12, 18]) lampSpots.push({ x: d, z: 2.8 }, { x: d, z: -2.8 }, { x: 2.8, z: d }, { x: -2.8, z: d });
   const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), new THREE.MeshLambertMaterial({ color: 0x2c2c38 }), lampSpots.length);
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 6), bulbMat, lampSpots.length);
   const m = new THREE.Matrix4();
@@ -269,12 +276,12 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
 
   // Trees (cones + rounded) scattered on the grass, away from paths, the plaza and the café.
   const spots: { x: number; z: number; s: number; round: boolean }[] = [];
-  for (let tries = 0; tries < 400 && spots.length < 34; tries++) {
+  for (let tries = 0; tries < 400 && spots.length < 18; tries++) {
     const x = (rnd() * 2 - 1) * (INNER - 2.5);
     const z = (rnd() * 2 - 1) * (INNER - 2.5);
-    if (Math.abs(x) < 5 || Math.abs(z) < 5 || Math.hypot(x, z) < 16) continue;
-    if (x > 14 && x < 33 && z > -27 && z < -8) continue; // café + terrace
-    if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < 5)) continue;
+    if (Math.abs(x) < 4 || Math.abs(z) < 4 || Math.hypot(x, z) < 10) continue;
+    if (x > 3 && x < 21 && z > -18 && z < -2) continue; // café + terrace
+    if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5)) continue;
     spots.push({ x, z, s: 0.9 + rnd() * 0.7, round: rnd() < 0.45 });
   }
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 5), new THREE.MeshLambertMaterial({ color: 0x4a3626 }), spots.length);
@@ -298,7 +305,7 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const bed = new THREE.Mesh(unitBox, lit(0x5a3d28, 0.45));
     bed.scale.set(3.2, 0.35, 1.3);
-    bed.position.set(sx * 16, 0.18, sz * 16);
+    bed.position.set(sx * 9.6, 0.18, sz * 9.6);
     bed.rotation.y = (Math.PI / 4) * (sx * sz);
     group.add(bed);
     for (let i = 0; i < 14; i++) {
@@ -306,7 +313,7 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
       const lz = (Math.floor(i / 7) - 0.5) * 0.5;
       const c = Math.cos(bed.rotation.y);
       const s = Math.sin(bed.rotation.y);
-      flowers.setMatrixAt(fi, m.makeTranslation(sx * 16 + lx * c + lz * s, 0.45, sz * 16 - lx * s + lz * c));
+      flowers.setMatrixAt(fi, m.makeTranslation(sx * 9.6 + lx * c + lz * s, 0.45, sz * 9.6 - lx * s + lz * c));
       flowers.setColorAt(fi, col.set(palette[(i + fi) % palette.length]));
       fi++;
     }
