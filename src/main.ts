@@ -199,7 +199,6 @@ function boot(w: ReturnType<typeof createWorld>): void {
   }
   const items = content.items;
   const GAZE_MAX = 90;
-  const GAZE_GRACE_MS = 900;
   /** How close you must be (distance to the building's footprint) for its card to show when looked at. */
   const gazeRange = (it: Item) => (it.style === 'campus' ? 48 : it.style === 'home' || it.style === 'college' || it.side === 'end' ? 18 : 12);
   const distTo = (i: number) =>
@@ -209,7 +208,19 @@ function boot(w: ReturnType<typeof createWorld>): void {
       ),
     );
   let active: Item | null = null;
+  let openItem: Item | null = null;
   let lostAt = 0;
+  window.addEventListener('keydown', (e) => {
+    if (document.body.dataset.mode !== 'walk') return;
+    if (e.code === 'KeyV' && !e.repeat) {
+      if (card.isOpen) card.close();
+      else if (active) {
+        openItem = active;
+        card.render(cardFor(active));
+        card.toggle();
+      }
+    } else if (e.code === 'Escape' && card.isOpen) card.close();
+  });
 
   /** The card to show for `it`: for a walkable building with rooms, the room you stand in (nearest zone). */
   const zoneItem = (it: Item, z: Zone): Item => ({ ...it, id: `${it.id}:${z.id}`, kicker: z.kicker, title: z.title, meta: z.meta, body: z.body, bullets: z.bullets, tags: z.tags, links: z.links, sections: z.sections, zones: undefined });
@@ -245,22 +256,27 @@ function boot(w: ReturnType<typeof createWorld>): void {
     ctl.update(dt);
     if (ctl.moved) hud.hideHint();
 
-    // Card follows your gaze: the building under the screen centre, within range. It lingers briefly
-    // after you look away so it doesn't flicker (and so you can read it).
+    // The pill follows the crosshair: the building under the screen centre, within range (it lingers a moment so it
+    // doesn't flicker). V / tapping the pill expands the details card, which stays until closed or you walk away.
     const hit = w.gaze(GAZE_MAX);
     if (hit && distTo(hit.index) <= gazeRange(items[hit.index]) + (items[hit.index] === active ? 3 : 0)) {
       lostAt = 0;
-      const looked = items[hit.index];
-      if (looked !== active) active = looked;
+      active = items[hit.index];
     } else if (active) {
       lostAt = lostAt || now;
-      if (now - lostAt > GAZE_GRACE_MS) {
+      if (now - lostAt > 350) {
         active = null;
         lostAt = 0;
-        card.hide();
       }
     }
-    if (active) card.show(cardFor(active)); // dedupes by id, so it only re-renders when the room changes
+    card.point(active ? cardFor(active) : null);
+    if (card.isOpen) {
+      if (active) openItem = active;
+      if (!openItem || distTo(items.indexOf(openItem)) > gazeRange(openItem) + 4) {
+        openItem = null;
+        card.close();
+      } else card.render(cardFor(openItem)); // dedupes by id, so it only re-renders when the room changes
+    } else openItem = null;
 
     const bob = reduceMotion ? 0 : Math.sin(now * 0.011) * 0.035 * ctl.speed;
     w.update(ctl.x, ctl.z, ctl.yaw, ctl.pitch, bob);

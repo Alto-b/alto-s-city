@@ -45,21 +45,44 @@ body:not([data-mode='intro']) .intro { opacity: 0; visibility: hidden; pointer-e
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: inherit; }
 .intro .links { justify-content: center; }
 
-/* Info card */
+/* Info pill (beside the minimap) + compact details card */
+.pill {
+  position: fixed; right: 170px; bottom: 112px; z-index: 5; max-width: min(260px, calc(100vw - 190px)); text-align: left;
+  display: flex; flex-direction: column; gap: 1px; font: inherit; color: inherit; cursor: pointer;
+  padding: 0.5rem 0.85rem; border-radius: 14px; background: var(--glass); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+  opacity: 0; transform: translateX(10px); pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+}
+.pill.on { opacity: 1; transform: none; pointer-events: auto; }
+.pill.open { border-color: var(--accent); }
+body[data-mode='intro'] .pill, body[data-mode='quick'] .pill { display: none; }
+.pill-kicker { font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.pill-title { font-size: 0.95rem; font-weight: 700; line-height: 1.2; }
+.pill-hint { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+.mm-hint {
+  position: fixed; right: 18px; bottom: 222px; width: 140px; text-align: center; z-index: 4; font-size: 0.7rem;
+  letter-spacing: 0.05em; color: var(--muted); pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+body[data-mode='intro'] .mm-hint, body[data-mode='quick'] .mm-hint { display: none; }
 .card {
-  position: fixed; left: 24px; bottom: 76px; z-index: 5; width: min(400px, calc(100vw - 32px));
-  max-height: min(70vh, 560px); overflow: auto; padding: 1.1rem 1.2rem; border-radius: 18px;
+  position: fixed; right: 18px; bottom: 246px; z-index: 5; width: min(320px, calc(100vw - 32px));
+  max-height: calc(100vh - 330px); overflow: auto; padding: 0.8rem 1rem 0.9rem; border-radius: 16px; font-size: 0.86rem;
   background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-  opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity 0.3s, transform 0.3s;
+  opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 0.25s, transform 0.25s;
 }
 .card.on { opacity: 1; transform: none; pointer-events: auto; }
-body[data-mode='intro'] .card { display: none; }
+.card-x {
+  position: absolute; right: 8px; top: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; font-size: 1.1rem;
+  line-height: 1; color: var(--muted); background: transparent; cursor: pointer;
+}
+.card-x:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+body[data-mode='intro'] .card, body[data-mode='quick'] .card { display: none; }
 .card-kicker { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
-.card-title { margin: 0.2rem 0 0.2rem; font-size: 1.5rem; }
-.card-meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.5rem; }
-.card-body { margin: 0.4rem 0; line-height: 1.5; color: #e4e8f6; }
-.card-list { margin: 0.4rem 0; padding-left: 1.1rem; color: #e4e8f6; line-height: 1.55; }
+.card-title { margin: 0.15rem 1.4rem 0.2rem 0; font-size: 1.15rem; }
+.card-meta { color: var(--muted); font-size: 0.78rem; margin-bottom: 0.5rem; }
+.card-body { margin: 0.35rem 0; line-height: 1.45; font-size: 0.84rem; color: #e4e8f6; }
+.card-list { margin: 0.35rem 0; padding-left: 1.1rem; color: #e4e8f6; line-height: 1.45; font-size: 0.84rem; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
 .tag { font-size: 0.74rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: rgba(94, 234, 212, 0.14); color: var(--accent); }
 .card .links { margin-top: 0.7rem; }
@@ -101,7 +124,9 @@ body[data-mode='quick'] #quick { display: block; }
 .q-item p { line-height: 1.6; color: #e4e8f6; }
 
 @media (max-width: 640px) {
-  .card { left: 12px; right: 12px; width: auto; bottom: 64px; max-height: 46vh; }
+  .card { left: 12px; right: 12px; width: auto; bottom: 214px; max-height: 40vh; }
+  .pill { right: 128px; bottom: 100px; max-width: calc(100vw - 148px); }
+  .mm-hint { right: 12px; bottom: 180px; width: 104px; }
   .hud { left: 18px; right: 18px; }
   .hint { white-space: normal; text-align: center; width: max-content; max-width: 80vw; top: 56px; }
 }
@@ -136,7 +161,6 @@ body[data-mode='quick'] #quick { display: block; }
 .knob { position: absolute; left: 35px; top: 35px; width: 40px; height: 40px; border-radius: 50%; background: rgba(94, 234, 212, 0.7); }
 
 @media (max-width: 640px) {
-  .card { top: 64px; bottom: auto; max-height: 38vh; }
   .corner .btn { padding: 0.45rem 0.8rem; }
 }
 

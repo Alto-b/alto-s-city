@@ -2,15 +2,58 @@ import type { Item } from '../content';
 import { fillBlock } from './blocks';
 import { h } from './dom';
 
-/** Info card that appears when the walker is near a building. Buildings with sections get tabs. */
+/**
+ * Info for the building under the crosshair: a small pill beside the minimap (the hint says how to open it) that expands
+ * into a compact details card. Buildings with sections get tabs.
+ */
 export function createCard(root: HTMLElement) {
+  const touch = window.matchMedia('(pointer: coarse)').matches;
   const card = h('aside', 'card');
   card.setAttribute('aria-live', 'polite');
-  root.appendChild(card);
+  const pill = h('button', 'pill');
+  pill.type = 'button';
+  const pillKicker = h('span', 'pill-kicker');
+  const pillTitle = h('span', 'pill-title');
+  const pillHint = h('span', 'pill-hint');
+  pill.append(pillKicker, pillTitle, pillHint);
+  const mapHint = h('div', 'mm-hint', touch ? 'tap map to expand' : 'M · open map');
+  root.append(card, pill, mapHint);
   let currentId = '';
+  let open = false;
+  const setHint = () => {
+    pillHint.textContent = touch ? (open ? 'tap to close' : 'tap for details') : open ? 'V · close' : 'V · details';
+  };
+  const setOpen = (v: boolean) => {
+    open = v;
+    card.classList.toggle('on', v);
+    pill.classList.toggle('open', v);
+    setHint();
+  };
+  setHint();
+  pill.addEventListener('click', () => setOpen(!open));
 
   return {
-    show(item: Item): void {
+    /** The building the crosshair is on (or null): drives the pill. */
+    point(item: Item | null): void {
+      pill.classList.toggle('on', !!item);
+      if (item) {
+        pillKicker.textContent = item.kicker;
+        pillTitle.textContent = item.title;
+      } else if (open) {
+        // keep the card if it is open; the pill just goes away
+      }
+    },
+    get isOpen(): boolean {
+      return open;
+    },
+    toggle(): void {
+      setOpen(!open);
+    },
+    close(): void {
+      setOpen(false);
+    },
+    /** Fill the card for `item` (deduped by id); it stays hidden until opened. */
+    render(item: Item): void {
       if (item.id === currentId) return;
       currentId = item.id;
       card.replaceChildren();
@@ -45,11 +88,15 @@ export function createCard(root: HTMLElement) {
         content.append(tabs, panel);
       }
       card.appendChild(content);
-      card.classList.add('on');
+      const x = h('button', 'card-x', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Close');
+      x.addEventListener('click', () => setOpen(false));
+      card.appendChild(x);
     },
     hide(): void {
       currentId = '';
-      card.classList.remove('on');
+      setOpen(false);
     },
   };
 }
