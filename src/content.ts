@@ -39,6 +39,8 @@ export interface Item extends Block {
   depth?: number;
   /** 'campus' = multi-building complex on a branch road; 'home' = walkable house + garage with room zones; 'college' = gated campus with a quad at the end of a road. */
   style?: 'campus' | 'home' | 'college';
+  /** A brand theme applied to an ordinary building. */
+  theme?: 'gostops';
 }
 
 export interface District {

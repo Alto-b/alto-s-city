@@ -87,9 +87,10 @@
         "Mobile Application Development",
         "Application Architecture"
       ],
-      "color": "#c2704a",
+      "color": "#6b63b0",
       "height": 20,
-      "road": "exp"
+      "road": "exp",
+      "theme": "gostops"
     },
     {
       "id": "codefascia-co",

@@ -129,6 +129,101 @@ function campusSignTexture(name: string): THREE.CanvasTexture {
   return toTexture(c);
 }
 
+/** goSTOPS brand colours, from the logo. */
+const GO = { yellow: '#f2c94c', teal: '#6bbfbf', sky: '#6bc4e8', indigo: '#6b63b0', crimson: '#d94468', orange: '#e99a4a' };
+const GO_CYCLE = [GO.yellow, GO.teal, GO.sky, GO.indigo, GO.crimson, GO.orange];
+
+/** The goSTOPS hand: a yellow spiral sun with five coloured fingers. (s = overall size in px) */
+function drawGoHand(g: CanvasRenderingContext2D, cx: number, cy: number, s: number): void {
+  const fingers: [number, number, number, number, string][] = [
+    // [angle from straight-up (deg), length, width, start radius, colour]
+    [-108, 0.42, 0.13, 0.3, GO.teal],
+    [-76, 0.5, 0.16, 0.33, GO.sky],
+    [-36, 0.62, 0.16, 0.36, GO.indigo],
+    [-3, 0.68, 0.15, 0.37, GO.crimson],
+    [48, 0.34, 0.13, 0.36, GO.orange],
+  ];
+  const sunX = cx;
+  const sunY = cy + s * 0.12;
+  for (const [deg, len, wid, r0, col] of fingers) {
+    const a = (deg * Math.PI) / 180;
+    const mid = r0 + len / 2;
+    g.fillStyle = col;
+    g.beginPath();
+    g.ellipse(sunX + Math.sin(a) * mid * s, sunY - Math.cos(a) * mid * s, (wid / 2) * s, (len / 2) * s, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = GO.yellow;
+  g.beginPath();
+  g.arc(sunX, sunY, 0.4 * s, 0, Math.PI * 2);
+  g.fill();
+  // white spiral cut into the sun
+  g.strokeStyle = '#fffdf6';
+  g.lineWidth = 0.075 * s;
+  g.lineCap = 'round';
+  g.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80;
+    const ang = -0.6 + t * Math.PI * 4.2;
+    const rad = (0.04 + t * 0.26) * s;
+    const x = sunX + Math.cos(ang) * rad;
+    const y = sunY + Math.sin(ang) * rad;
+    if (i) g.lineTo(x, y);
+    else g.moveTo(x, y);
+  }
+  g.stroke();
+}
+
+/** "goSTOPS" wordmark: yellow italic "go", then S T O P S in the logo's colours. */
+function drawGoWordmark(g: CanvasRenderingContext2D, centerX: number, y: number, size: number): void {
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  const letters: [string, string][] = [['S', GO.teal], ['T', GO.sky], ['O', GO.indigo], ['P', GO.crimson], ['S', GO.orange]];
+  g.font = `italic 800 ${size * 0.78}px ${FONT}`;
+  const goW = g.measureText('go').width;
+  g.font = `800 ${size}px ${FONT}`;
+  const total = goW + letters.reduce((w, [ch]) => w + g.measureText(ch).width, 0);
+  let px = centerX - total / 2;
+  g.font = `italic 800 ${size * 0.78}px ${FONT}`;
+  g.fillStyle = GO.yellow;
+  g.fillText('go', px, y + size * 0.08);
+  px += goW;
+  g.font = `800 ${size}px ${FONT}`;
+  for (const [ch, col] of letters) {
+    g.fillStyle = col;
+    g.fillText(ch, px, y);
+    px += g.measureText(ch).width;
+  }
+}
+
+function gostopsTexture(kind: 'panel' | 'wordmark' | 'hand'): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  const wide = kind !== 'hand';
+  c.width = wide ? 1024 : 512;
+  c.height = wide ? 256 : 512;
+  const g = c.getContext('2d')!;
+  if (kind === 'panel') {
+    g.fillStyle = '#fbf8ef';
+    g.beginPath();
+    g.roundRect(6, 6, 1012, 244, 36);
+    g.fill();
+    g.lineWidth = 8;
+    g.strokeStyle = GO.yellow;
+    g.stroke();
+    drawGoHand(g, 150, 118, 190);
+    drawGoWordmark(g, 640, 128, 130);
+  } else if (kind === 'wordmark') {
+    g.fillStyle = '#fbf8ef';
+    g.beginPath();
+    g.roundRect(6, 6, 1012, 244, 36);
+    g.fill();
+    drawGoWordmark(g, 512, 128, 170);
+  } else {
+    drawGoHand(g, 282, 324, 330); // sized to fit (the crimson finger was clipped) and offset so the whole hand is centred
+  }
+  return toTexture(c);
+}
+
 interface Spec {
   item: Item;
   windows: WindowInstance[];
@@ -147,15 +242,21 @@ interface Spec {
   strips?: boolean;
   roofSign?: THREE.Material;
   emblem?: THREE.Material;
+  /** Optional brand theme: coloured fins, top band and awning stripes. */
+  theme?: 'gostops';
+  emblemSize?: number;
+  roofSignW?: number;
 }
 
 function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   const { item, windows, rnd, W, D, H } = spec;
   const group = new THREE.Group();
   const base = new THREE.Color(spec.color);
-  const wall = new THREE.MeshLambertMaterial({ color: base });
-  const top = new THREE.MeshLambertMaterial({ color: base.clone().offsetHSL(0, -0.05, 0.08) });
-  const trim = new THREE.MeshLambertMaterial({ color: base.clone().offsetHSL(0, -0.1, -0.12) });
+  const glowK = 0; // walls are shaded by the scene lighting, like every other building
+  const lam = (c: THREE.Color) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: glowK });
+  const wall = lam(base);
+  const top = lam(base.clone().offsetHSL(0, -0.05, -0.02));
+  const trim = lam(base.clone().offsetHSL(0, -0.1, -0.18));
   const accentMat = new THREE.MeshBasicMaterial({ color: ACCENT });
 
   const body = new THREE.Mesh(unitBox, wall);
@@ -203,6 +304,31 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
     group.add(sign);
   }
 
+  if (spec.theme === 'gostops') {
+    const mats = GO_CYCLE.map((col) => new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.85 }));
+    // coloured fins between the window columns
+    const cols = Math.max(2, Math.floor((W - 2) / 2.4));
+    for (let c = 0; c < cols - 1; c++) {
+      const fin = new THREE.Mesh(unitBox, mats[c % mats.length]);
+      const finH = H - 7.2;
+      fin.scale.set(0.34, finH, 0.14);
+      fin.position.set((c - (cols - 1) / 2) * 2.4 + 1.2, 6.9 + finH / 2, D / 2 + 0.09);
+      group.add(fin);
+    }
+    // a band of the six colours along the top edge, and stripes on the awning
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.Mesh(unitBox, mats[i]);
+      seg.scale.set(W / 6, 0.55, 0.3);
+      seg.position.set(-W / 2 + (i + 0.5) * (W / 6), H - 0.3, D / 2 + 0.12);
+      group.add(seg);
+      const aw = new THREE.Mesh(unitBox, mats[i]);
+      const awW = Math.min(W * 0.7, 14);
+      aw.scale.set(awW / 6, 0.3, 0.1);
+      aw.position.set(-awW / 2 + (i + 0.5) * (awW / 6), 3.2, D / 2 + 1.62);
+      group.add(aw);
+    }
+  }
+
   if (spec.strips) {
     for (const sx of [-1, 1]) {
       const strip = new THREE.Mesh(unitBox, accentMat);
@@ -213,14 +339,14 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   }
   if (spec.roofSign) {
     const roofSign = new THREE.Mesh(unitPlane, spec.roofSign);
-    roofSign.scale.set(20, 5, 1);
+    roofSign.scale.set(spec.roofSignW ?? 20, (spec.roofSignW ?? 20) / 4, 1);
     roofSign.position.set(0, H + 3.2, D / 2 - 1);
     group.add(roofSign);
   }
   if (spec.emblem) {
     const emblem = new THREE.Mesh(unitPlane, spec.emblem);
-    emblem.scale.set(10, 10, 1);
-    emblem.position.set(0, H * 0.66, D / 2 + 0.07);
+    emblem.scale.set(spec.emblemSize ?? 10, spec.emblemSize ?? 10, 1);
+    emblem.position.set(0, H * 0.66, D / 2 + 0.22);
     group.add(emblem);
   }
 
@@ -274,7 +400,30 @@ export function buildBuilding(item: Item, index: number, windows: WindowInstance
   } else {
     cz = -item.at - D / 2;
   }
-  const { group, box } = createBuilding({ item, windows, rnd, W, D, H: item.height, color: item.color, cx, cz, rotY, sides });
+  const themed = item.theme === 'gostops';
+  const { group, box } = createBuilding({
+    item,
+    windows,
+    rnd,
+    W,
+    D,
+    H: item.height,
+    color: themed ? '#6b63b0' : item.color, // the logo's indigo, darkened, so the colourful accents pop
+    cx,
+    cz,
+    rotY,
+    sides,
+    ...(themed
+      ? {
+          theme: 'gostops' as const,
+          sign: null, // the title lives on the roof only
+          roofSign: new THREE.MeshBasicMaterial({ map: gostopsTexture('wordmark'), transparent: true }),
+          roofSignW: 10,
+          emblem: new THREE.MeshBasicMaterial({ map: gostopsTexture('hand'), transparent: true }),
+          emblemSize: 9.5,
+        }
+      : {}),
+  });
   const root = new THREE.Group();
   root.add(group);
   return { group: root, item, boxes: [box] };
