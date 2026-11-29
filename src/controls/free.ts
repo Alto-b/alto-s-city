@@ -6,6 +6,8 @@ const WALK = 6;
 const SPRINT = 12;
 const JUMP_V = 6.4; // m/s take-off: about a 0.9 m hop
 const GRAVITY = 22;
+const CROUCH_DROP = 0.7; // how far the eyes drop when crouching
+const CROUCH_SPEED = 0.45; // walking speed while crouched
 
 /**
  * Free first-person controls.
@@ -22,6 +24,9 @@ export class FreeControls {
   /** Height above the ground while jumping (0 on the ground). */
   jumpY = 0;
   private jumpV = 0;
+  /** Ctrl held (or the touch toggle on): crouching. */
+  private crouching = false;
+  private crouchT = 0;
 
   private vx = 0;
   private vz = 0;
@@ -53,9 +58,23 @@ export class FreeControls {
       this.jump();
     });
     ui.appendChild(jumpBtn);
+    const crouchBtn = h('button', 'crouch-btn', '⤓');
+    crouchBtn.type = 'button';
+    crouchBtn.setAttribute('aria-label', 'Crouch');
+    crouchBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.crouching = !this.crouching;
+      crouchBtn.classList.toggle('on', this.crouching);
+    });
+    ui.appendChild(crouchBtn);
 
     window.addEventListener('keydown', (e) => {
-      if (!this.enabled || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (this.enabled && e.key === 'Control') {
+        this.crouching = true; // hold Ctrl to crouch
+        return;
+      }
+      if (!this.enabled || e.metaKey || e.altKey) return; // Ctrl is allowed: it's the crouch key, held while moving
       const k = e.key.toLowerCase();
       if (e.code === 'Space') {
         (document.activeElement as HTMLElement | null)?.blur?.();
@@ -70,8 +89,14 @@ export class FreeControls {
         e.preventDefault();
       }
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.key.toLowerCase());
+      if (e.key === 'Control') this.crouching = false;
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.crouching = false;
+    });
 
     el.addEventListener('wheel', (e) => {
       if (!this.enabled) return;
@@ -171,12 +196,13 @@ export class FreeControls {
 
   /** Hop (only from the ground). */
   jump(): void {
-    if (!this.enabled || this.jumpY > 0 || this.jumpV > 0) return;
+    if (!this.enabled || this.jumpY > 0 || this.jumpV > 0 || this.crouchT > 0.3) return;
     this.jumpV = JUMP_V;
     this.moved = true;
   }
 
   update(dt: number): void {
+    this.crouchT += ((this.crouching ? 1 : 0) - this.crouchT) * (1 - Math.exp(-dt * 12));
     if (this.jumpV !== 0 || this.jumpY > 0) {
       this.jumpV -= GRAVITY * dt;
       this.jumpY += this.jumpV * dt;
@@ -204,7 +230,7 @@ export class FreeControls {
 
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    const speed = k.has('shift') ? SPRINT : WALK;
+    const speed = (k.has('shift') && this.crouchT < 0.2 ? SPRINT : WALK) * (1 - (1 - CROUCH_SPEED) * this.crouchT);
     const wantX = (-sin * iy + cos * ix) * speed;
     const wantZ = (-cos * iy - sin * ix) * speed;
     const f = 1 - Math.exp(-dt * 10);
@@ -257,6 +283,7 @@ export class FreeControls {
     this.z = Math.min(b.maxZ, Math.max(b.minZ, this.z));
     for (let pass = 0; pass < 2; pass++) {
       for (const box of this.boxes) {
+        if (box.minY !== undefined && 1.85 - this.eyeDrop < box.minY) continue; // crouched low enough to pass under it
         const cx = Math.min(box.maxX, Math.max(box.minX, this.x));
         const cz = Math.min(box.maxZ, Math.max(box.minZ, this.z));
         const dx = this.x - cx;
@@ -279,6 +306,11 @@ export class FreeControls {
         }
       }
     }
+  }
+
+  /** How far the eyes are lowered by crouching (metres). */
+  get eyeDrop(): number {
+    return this.crouchT * CROUCH_DROP;
   }
 
   /** Horizontal speed 0..1 for head-bob. */

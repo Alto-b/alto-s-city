@@ -70,6 +70,7 @@ export function boxToWorld(r: Road, b: Box): Box {
     maxX: Math.max(...pts.map((p) => p.x)),
     minZ: Math.min(...pts.map((p) => p.z)),
     maxZ: Math.max(...pts.map((p) => p.z)),
+    ...(b.minY !== undefined ? { minY: b.minY } : {}),
   };
 }
 

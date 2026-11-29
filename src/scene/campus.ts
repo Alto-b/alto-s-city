@@ -344,11 +344,16 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
   }
 
   // ---- Reflecting pool + footbridge ----
-  put(unitBox, stone, [8.4, 0.4, 40], 55, 0.2, 0);
-  const poolWater = new THREE.MeshBasicMaterial({ color: 0x1b5a8c });
-  put(unitBox, poolWater, [7.2, 0.05, 38.4], 55, 0.34, 0);
-  for (const s of [-1, 1]) put(unitBox, mintGlow, [0.12, 0.06, 38.4], 55 + s * 3.7, 0.42, 0); // LED strips on the rim
-  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) put(sphere, glow(0x7fe0ff), [0.1, 0.05, 0.1], 55 + s * 1.4, 0.38, -16.8 + i * 4.8); // light dots in the water
+  // A hollow basin (floor + four low rim walls) so the water is actually visible; the bridge deck spans it.
+  put(unitBox, stone, [8.4, 0.1, 40], 55, 0.05, 0); // basin floor
+  for (const sgn of [-1, 1]) {
+    put(unitBox, stone, [0.6, 0.4, 40], 55 + sgn * 3.9, 0.2, 0); // long rim walls
+    put(unitBox, stone, [7.2, 0.4, 0.6], 55, 0.2, sgn * 19.7); // end rim walls
+    put(unitBox, mintGlow, [0.12, 0.05, 39], 55 + sgn * 3.9, 0.425, 0); // LED strips on the rim top
+  }
+  const poolWater = new THREE.MeshBasicMaterial({ color: 0x2a7fc4 });
+  put(unitBox, poolWater, [7.2, 0.04, 38.8], 55, 0.3, 0); // water surface, below the rim top
+  for (let i = 0; i < 8; i++) for (const sgn of [-1, 1]) put(sphere, glow(0x9fe8ff), [0.12, 0.03, 0.12], 55 + sgn * 1.4, 0.325, -16.8 + i * 4.8); // lights floating on the water
   put(unitBox, wood, [10.6, 0.22, 4], 55, 0.5, 0); // footbridge deck
   for (const dir of [1, -1]) {
     // ramps down to the lawn at both ends
@@ -399,6 +404,7 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
     solid(40, -26 + s * 4.5, 0.25, 0.25);
   }
   put(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }), [0.04, 0.9, 9], 40, 2.0, -26);
+  boxes.push({ minX: X(39.8), maxX: X(40.2), minZ: Z(-30.6), maxZ: Z(-21.4), minY: 1.5 }); // the net blocks you, but you can crouch under it
   put(unitBox, glow(0xffffff), [0.05, 0.08, 9], 40, 2.46, -26);
 
   // ---- Amphitheatre: wooden stage and three stepped half-rings ----
@@ -423,7 +429,7 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
 
   // ---- Picnic tables with umbrellas, and lounge chairs ----
   const umb = [0xff7a8a, 0x5eead4, 0xffd36b, 0x7ec8ff];
-  [[64, -17], [64, 17], [79, -16], [79, 16]].forEach(([u, v], i) => {
+  [[64, -17], [79, -16], [79, 16]].forEach(([u, v], i) => {
     put(unitBox, wood, [2.2, 0.1, 1.1], u, 0.8, v);
     for (const s of [-1, 1]) put(unitBox, wood, [2.2, 0.08, 0.4], u, 0.45, v + s * 1.0);
     for (const dx of [-0.8, 0.8]) put(unitBox, dark, [0.1, 0.75, 0.9], u + dx, 0.4, v);
@@ -431,15 +437,165 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
     put(new THREE.ConeGeometry(1, 1, 10), lit(umb[i % 4], 0.6), [1.7, 0.5, 1.7], u, 2.65, v);
     solid(u, v, 1.4, 1.5);
   });
-  const chairCols = [0x5eead4, 0xffd36b, 0xff7a8a, 0x7ec8ff];
-  [[48.5, -9, 1], [48.5, 9, 1], [61.5, -9, -1], [61.5, 9, -1], [48.5, -14, 1], [48.5, 14, 1], [61.5, -14, -1], [61.5, 14, -1]].forEach(([u, v, d], i) => {
-    const c = lit(chairCols[i % 4], 0.6);
-    put(unitBox, c, [0.8, 0.12, 0.9], u, 0.42, v);
-    const back = put(unitBox, c, [0.1, 0.9, 0.9], u - d * 0.4, 0.85, v);
-    back.rotation.z = d * 0.25;
-    for (const s of [-1, 1]) put(unitBox, c, [0.7, 0.08, 0.12], u, 0.62, v + s * 0.5);
-    solid(u, v, 0.6, 0.6);
-  });
+  // ---- Outdoor work pods: a timber pergola over a long communal table with benches, laptops and string lights ----
+  const slatMat = lit(0xb98a5a, 0.5);
+  const lampMat = glow(0xffe2a0);
+    const addPod = (U: number, V: number) => {
+    put(unitBox, paving, [4.8, 0.04, 5.6], U, 0.02, V); // paved base
+    for (const du of [-1.9, 1.9]) for (const dv of [-2.3, 2.3]) {
+      put(unitBox, dark, [0.14, 2.7, 0.14], U + du, 1.35, V + dv); // posts
+      solid(U + du, V + dv, 0.15, 0.15);
+    }
+    for (const dv of [-2.3, 2.3]) put(unitBox, slatMat, [4.1, 0.12, 0.14], U, 2.72, V + dv); // beams along u
+    for (let k = 0; k < 9; k++) put(unitBox, slatMat, [4.0, 0.05, 0.1], U, 2.82, V - 2.2 + k * 0.55); // roof slats
+    // string lights draped under the beams and a pendant over the table
+    for (const dv of [-2.3, 2.3]) for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      put(sphere, lampMat, [0.06, 0.06, 0.06], U - 1.9 + t * 3.8, 2.62 - Math.sin(t * Math.PI) * 0.18, V + dv);
+    }
+    for (const dv of [-0.9, 0.9]) {
+      put(cyl, dark, [0.01, 0.4, 0.01], U, 2.5, V + dv);
+      put(sphere, lampMat, [0.16, 0.12, 0.16], U, 2.28, V + dv);
+    }
+    // long table (along v) with trestle legs, two benches, and a planter down the middle
+    put(unitBox, wood, [1.1, 0.08, 3.4], U, 0.78, V);
+    for (const dv of [-1.4, 1.4]) put(unitBox, dark, [0.9, 0.74, 0.08], U, 0.4, V + dv);
+    solid(U, V, 0.6, 1.8);
+    for (const sx of [-1, 1]) {
+      put(unitBox, wood, [0.4, 0.07, 3.2], U + sx * 0.95, 0.5, V);
+      for (const dv of [-1.4, 1.4]) put(unitBox, dark, [0.36, 0.46, 0.06], U + sx * 0.95, 0.25, V + dv);
+      solid(U + sx * 0.95, V, 0.25, 1.6);
+    }
+    put(unitBox, lit(0x6b4a34, 0.5), [0.3, 0.14, 1.0], U, 0.89, V);
+    for (let k = 0; k < 4; k++) put(sphere, lit(0x3b8a52, 0.5), [0.14, 0.16, 0.14], U, 1.0, V - 0.42 + k * 0.28);
+    put(unitBox, mintGlow, [0.12, 0.5, 0.12], U + 2.2, 0.25, V + 2.4); // power bollard
+  };
+  for (const [U, V] of [[45, -9], [45, 9], [65, -9], [65, 9]]) addPod(U, V);
+
+
+  // ---- Coffee Break kiosk and vending machines, by the east work pods ----
+  {
+    const KU = 67.5;
+    const KV = 21.25;
+    const bodyMat = lit(0x2f3340, 0.5);
+    put(unitBox, paving, [7.6, 0.06, 5.2], KU, 0.03, KV); // plinth
+    put(unitBox, bodyMat, [7, 2.9, 0.2], KU, 1.55, KV + 2.15); // back wall
+    for (const sx of [-1, 1]) put(unitBox, bodyMat, [0.2, 2.9, 4.5], KU + sx * 3.4, 1.55, KV); // side walls
+    put(unitBox, bodyMat, [6.6, 1.0, 0.14], KU, 0.56, KV - 1.55); // counter front
+    put(unitBox, wood, [6.8, 0.08, 0.9], KU, 1.09, KV - 1.45); // counter top
+    put(unitBox, mintGlow, [6.8, 0.04, 0.06], KU, 1.04, KV - 1.92); // glowing counter edge
+    put(unitBox, bodyMat, [7.8, 0.18, 5.4], KU, 3.1, KV); // roof
+    for (const sg of [-1, 1]) {
+      put(unitBox, mintGlow, [7.8, 0.05, 0.08], KU, 3.0, KV + sg * 2.65);
+      put(unitBox, mintGlow, [0.08, 0.05, 5.4], KU + sg * 3.85, 3.0, KV);
+    }
+    // sign over the counter
+    const [kc, kg] = canvas(512, 112);
+    kg.fillStyle = '#0b0e1a';
+    kg.beginPath();
+    kg.roundRect(4, 4, 504, 104, 20);
+    kg.fill();
+    kg.strokeStyle = '#ffb347';
+    kg.lineWidth = 6;
+    kg.stroke();
+    kg.fillStyle = '#ffe2b8';
+    kg.font = `800 60px ${FONT}`;
+    kg.textAlign = 'center';
+    kg.textBaseline = 'middle';
+    kg.fillText('COFFEE BREAK', 256, 60);
+    const kSign = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(kc), transparent: true }));
+    kSign.scale.set(3.4, 0.74, 1);
+    kSign.rotation.y = Math.PI;
+    kSign.position.set(X(KU), 2.55, Z(KV - 2.78));
+    root.add(kSign);
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      put(sphere, warm, [0.06, 0.06, 0.06], KU - 3.5 + t * 7, 2.95 - Math.sin(t * Math.PI) * 0.15, KV - 2.7); // string lights
+    }
+    // menu board on the back wall
+    const [mc, mg] = canvas(384, 288);
+    mg.fillStyle = '#16120f';
+    mg.fillRect(0, 0, 384, 288);
+    mg.strokeStyle = '#ffb347';
+    mg.lineWidth = 6;
+    mg.strokeRect(5, 5, 374, 278);
+    mg.fillStyle = '#ffe2b8';
+    mg.textAlign = 'center';
+    mg.font = `800 38px ${FONT}`;
+    mg.fillText('MENU', 192, 50);
+    mg.textAlign = 'left';
+    mg.font = `600 30px ${FONT}`;
+    ['Espresso', 'Cappuccino', 'Cold Brew', 'Masala Chai', 'Croissant', 'Sandwich'].forEach((t, i) => mg.fillText(t, 40, 96 + i * 32));
+    const menu = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(mc) }));
+    menu.scale.set(2.6, 1.95, 1);
+    menu.rotation.y = Math.PI;
+    menu.position.set(X(KU - 1.3), 1.95, Z(KV + 2.02));
+    root.add(menu);
+    // behind the counter: espresso machine, grinder, cups, shelf, pastry case
+    put(unitBox, lit(0xb9bcc6, 0.55), [0.9, 0.55, 0.55], KU + 1.8, 1.41, KV + 0.6);
+    put(unitBox, dark, [0.7, 0.12, 0.4], KU + 1.8, 1.7, KV + 0.6);
+    put(unitBox, dark, [0.3, 0.5, 0.3], KU + 2.7, 1.38, KV + 0.6);
+    put(unitBox, wood, [3.2, 0.06, 0.3], KU + 1.0, 2.1, KV + 1.95);
+    for (let i = 0; i < 6; i++) put(cyl, lit(0xf1eee7, 0.6), [0.06, 0.11, 0.06], KU - 0.4 + i * 0.28, 2.2, KV + 1.95);
+    put(unitBox, new THREE.MeshBasicMaterial({ color: 0xa8d4ff, transparent: true, opacity: 0.3, depthWrite: false }), [1.8, 0.55, 0.5], KU - 1.8, 1.4, KV - 1.45); // pastry case
+    for (let i = 0; i < 5; i++) put(sphere, lit([0xd9a066, 0xc0392b, 0xe8c36a, 0x8a5a3a, 0xf0d9a8][i], 0.6), [0.11, 0.07, 0.11], KU - 2.4 + i * 0.3, 1.2, KV - 1.45);
+    solid(KU, KV, 3.7, 2.5);
+    // stools along the counter
+    for (let i = 0; i < 4; i++) {
+      const su = KU - 2.1 + i * 1.4;
+      put(cyl, lit(0xff9a3d, 0.6), [0.22, 0.07, 0.22], su, 0.66, KV - 2.4);
+      put(cyl, dark, [0.04, 0.62, 0.04], su, 0.33, KV - 2.4);
+      solid(su, KV - 2.4, 0.25, 0.25);
+    }
+  }
+  // two round café tables with umbrellas in front of the kiosk
+  for (const [tu, tv, col] of [[66.5, 15.6, 0xff9a3d], [72, 15.6, 0x5eead4]] as [number, number, number][]) {
+    put(cyl, wood, [0.6, 0.06, 0.6], tu, 0.78, tv);
+    put(cyl, dark, [0.05, 0.78, 0.05], tu, 0.39, tv);
+    put(cyl, dark, [0.03, 2.3, 0.03], tu, 1.5, tv);
+    put(new THREE.ConeGeometry(1, 1, 10), lit(col, 0.6), [1.6, 0.45, 1.6], tu, 2.55, tv);
+    solid(tu, tv, 0.65, 0.65);
+    for (const [su, sv] of [[-0.85, 0], [0.85, 0]]) {
+      put(cyl, lit(0x2a8f86, 0.5), [0.2, 0.06, 0.2], tu + su, 0.46, tv + sv);
+      put(cyl, dark, [0.03, 0.44, 0.03], tu + su, 0.22, tv + sv);
+    }
+  }
+  // vending machines (snacks + drinks) beside the kiosk
+  const vending = (vu: number, vv: number, body: number, label: string, items: string[]) => {
+    put(unitBox, lit(body, 0.45), [1.1, 1.9, 0.8], vu, 0.97, vv);
+    const [vc, vg] = canvas(256, 400);
+    vg.fillStyle = '#0c1116';
+    vg.fillRect(0, 0, 256, 400);
+    for (let r = 0; r < 4; r++) {
+      vg.fillStyle = '#c9ccd4';
+      vg.fillRect(8, 70 + r * 66 + 50, 240, 5);
+      for (let c = 0; c < 5; c++) {
+        vg.fillStyle = items[(r * 5 + c) % items.length];
+        const w = 34;
+        vg.fillRect(16 + c * 46, 70 + r * 66 + 6, w, 44);
+        vg.fillStyle = 'rgba(255,255,255,0.35)';
+        vg.fillRect(20 + c * 46, 74 + r * 66 + 6, 8, 36);
+      }
+    }
+    vg.fillStyle = '#ffffff';
+    vg.font = `800 34px ${FONT}`;
+    vg.textAlign = 'center';
+    vg.fillText(label, 128, 44);
+    vg.fillStyle = '#1c2530';
+    vg.fillRect(0, 350, 256, 50);
+    vg.fillStyle = '#6b7280';
+    vg.fillRect(60, 360, 136, 30); // dispensing flap
+    const front = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(vc) }));
+    front.scale.set(0.9, 1.4, 1);
+    front.rotation.y = Math.PI;
+    front.position.set(X(vu - 0.05), 1.05, Z(vv - 0.41));
+    root.add(front);
+    put(unitBox, glow(0xfff1c8), [1.0, 0.06, 0.04], vu, 1.88, vv - 0.41); // lit header
+    put(unitBox, dark, [0.14, 0.4, 0.04], vu + 0.46, 1.1, vv - 0.42); // keypad column
+    solid(vu, vv, 0.6, 0.45);
+  };
+  vending(72.7, 21.5, 0x2b4a8f, 'DRINKS', ['#e8435a', '#3ad6c0', '#ffd36b', '#4aa3df', '#9b7bd6']);
+  vending(74.0, 21.5, 0xc0392b, 'SNACKS', ['#ffd36b', '#ff9a3d', '#f2f2f2', '#5fbf8a', '#d9534f']);
 
   // ---- Bike rack with colourful bikes, and the shuttle bus ----
   // a concrete pad with a low wheel rail, and five bicycles standing on their kickstands
@@ -555,6 +711,8 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
     [12, 30, -30, -14], // rotunda
     [10, 28, 8, 16], // bus bay
     [60, 83, -20, 20], // tables/paths
+    [42, 48, -13, 13], // west work pods
+    [62, 76, 12, 26], // kiosk + vending area
   ];
   const free = (u: number, v: number) => !keepOut.some(([a, b, c, d]) => u > a - 1.5 && u < b + 1.5 && v > c - 1.5 && v < d + 1.5) && !(u > 34 && Math.abs(v) < 3.6);
   const trees: { u: number; v: number; s: number; round: boolean }[] = [];

@@ -217,4 +217,10 @@ body[data-mode='intro'] .minimap { opacity: 0; pointer-events: none; }
   font-size: 1.4rem; line-height: 1; color: #e8fffb; background: rgba(94, 234, 212, 0.22);
   border: 2px solid rgba(94, 234, 212, 0.6); backdrop-filter: blur(6px); touch-action: none;
 }
-@media (pointer: coarse) { body[data-mode='walk'] .jump-btn { display: block; } }
+.crouch-btn {
+  position: fixed; right: 76px; bottom: 214px; z-index: 4; width: 52px; height: 52px; border-radius: 50%; display: none;
+  font-size: 1.4rem; line-height: 1; color: #e8fffb; background: rgba(94, 234, 212, 0.22);
+  border: 2px solid rgba(94, 234, 212, 0.6); backdrop-filter: blur(6px); touch-action: none;
+}
+.crouch-btn.on { background: rgba(94, 234, 212, 0.55); }
+@media (pointer: coarse) { body[data-mode='walk'] .jump-btn, body[data-mode='walk'] .crouch-btn { display: block; } }

@@ -123,6 +123,10 @@ interface Npc {
   yaw: number;
   box?: Box;
   seated?: boolean;
+  /** Seated at a laptop: arms rest on the keys and move a little. */
+  typing?: boolean;
+  /** Seated chatting over a coffee: relaxed arms with the odd gesture. */
+  chat?: boolean;
   /** Scripted patrol: stand, look around, walk, sit. */
   route?: RouteStop[];
   ri?: number;
@@ -139,6 +143,38 @@ export interface NpcHit {
 }
 
 const WALK_SPEED = 1.35;
+
+const lapBase = new THREE.MeshLambertMaterial({ color: 0xb9bcc6 });
+const lapDark = new THREE.MeshLambertMaterial({ color: 0x23262d });
+const lapGlow = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
+const cupMat = new THREE.MeshLambertMaterial({ color: 0xf1eee7 });
+const cupBox = new THREE.BoxGeometry(1, 1, 1);
+
+/** A laptop (forward = -z: the screen is at the far side, its lit face toward +z, i.e. toward whoever sits at it). */
+function makeLaptop(): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(cupBox, lapBase);
+  base.scale.set(0.34, 0.02, 0.23);
+  base.position.y = 0.01;
+  g.add(base);
+  const keys = new THREE.Mesh(cupBox, lapDark);
+  keys.scale.set(0.28, 0.005, 0.12);
+  keys.position.set(0, 0.022, 0.02);
+  g.add(keys);
+  const screen = new THREE.Group();
+  screen.position.set(0, 0.02, -0.11); // hinge at the back edge
+  screen.rotation.x = -0.35; // leans back, away from the user
+  const lid = new THREE.Mesh(cupBox, lapDark);
+  lid.scale.set(0.34, 0.22, 0.012);
+  lid.position.y = 0.11;
+  screen.add(lid);
+  const face = new THREE.Mesh(cupBox, lapGlow);
+  face.scale.set(0.3, 0.18, 0.004);
+  face.position.set(0, 0.11, 0.008); // the lit side faces the user (+z)
+  screen.add(face);
+  g.add(screen);
+  return g;
+}
 
 export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltBuilding[]) {
   const rnd = mulberry32(2024);
@@ -178,6 +214,11 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     [line(campusPt(40, -4.5), campusPt(40, -17)), 1],
   ];
   for (const [p, n] of ping) for (let i = 0; i < n; i++) addWalker(p, rnd() * p.len * 2, WALK_SPEED * 0.9);
+  // roaming around the quad: along the cross path past the work pods, and around the logo monolith plaza
+  const crossPath = line(campusPt(40, -19), campusPt(40, 16));
+  for (let i = 0; i < 2; i++) addWalker(crossPath, rnd() * crossPath.len * 2, WALK_SPEED * 0.9);
+  const plazaRing = new Path(Array.from({ length: 36 }, (_, i) => campusPt(70 + Math.cos((i / 36) * Math.PI * 2) * 9.6, Math.sin((i / 36) * Math.PI * 2) * 9.6)), true);
+  for (let i = 0; i < 2; i++) addWalker(plazaRing, (i / 2) * plazaRing.len, WALK_SPEED * 0.8, i ? 1 : -1);
   const eduPt = (x: number, z: number) => toWorld(ROADS.edu, x, -z);
   const quad = line(eduPt(1.4, EDU_ROAD_LENGTH + 6), eduPt(1.4, EDU_ROAD_LENGTH + 26));
   for (let i = 0; i < 2; i++) addWalker(quad, rnd() * quad.len * 2, WALK_SPEED * 0.85, 1);
@@ -286,6 +327,51 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     const t = cafe(tx, tz);
     friendly(p, t, { role: 'Café · Regular', name: shirt === 0x4aa3df ? 'Joel' : 'Nisha', lines: ['Best flat white in the city. Don’t tell the barista I said that.'] }, { ...randomLook(rnd), shirt }, { seated: true });
   }
+
+  // people at the quad's outdoor pods and the coffee kiosk tables: laptops only for those who brought one
+  const sitter = (u: number, v: number, tu: number, tv: number, o: { laptop?: boolean; cup?: boolean; chat?: boolean; seatY?: number; tableY?: number }) => {
+    const pos = campusPt(u, v);
+    const face = campusPt(tu, tv);
+    const person = makePerson(randomLook(rnd));
+    person.group.position.set(pos.x, o.seatY ?? -0.27, pos.z);
+    const yaw = Math.atan2(-(face.x - pos.x), -(face.z - pos.z));
+    person.group.rotation.y = yaw;
+    root.add(person.group);
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const ty = o.tableY ?? 0.82;
+    if (o.laptop) {
+      const lap = makeLaptop();
+      lap.position.set(pos.x + fx * 0.5, ty, pos.z + fz * 0.5);
+      lap.rotation.y = yaw;
+      root.add(lap);
+    }
+    if (o.cup) {
+      const cup = new THREE.Mesh(cupBox, cupMat);
+      cup.scale.set(0.07, 0.1, 0.07);
+      cup.position.set(pos.x + fx * 0.5 + fz * 0.28, ty + 0.05, pos.z + fz * 0.5 - fx * 0.28);
+      root.add(cup);
+    }
+    npcs.push({ person, s: 0, dir: 1, speed: 0, phase: rnd() * 6, yaw, seated: true, typing: !!o.laptop, chat: !!o.chat, night: false });
+  };
+  for (const [U, V, seats] of [
+    [45, -9, [[-1, -1.1, 'lap'], [1, 0.1, 'chat']]],
+    [45, 9, [[1, 1.1, 'lap']]],
+    [65, -9, [[-1, 0.1, 'lap'], [1, -1.1, 'chat']]],
+    [65, 9, [[-1, 1.1, 'lap']]],
+  ] as [number, number, [number, number, string][]][]) {
+    for (const [sx, dv, kind] of seats) sitter(U + sx * 0.95, V + dv, U, V + dv, kind === 'lap' ? { laptop: true, cup: rnd() < 0.6 } : { cup: true, chat: true });
+  }
+  // coffee kiosk: the barista, plus two people chatting over coffee
+  const kiosk = campusPt(67.5, 21.0);
+  friendly(kiosk, campusPt(67.5, 15), {
+    role: 'Coffee Break · Barista',
+    name: 'Kiran',
+    lines: ['Coffee, tea and a few bites. Grab a stool at the counter or a table under the umbrellas.', 'The work pods by the pool are free to use: bring a laptop, or just sit and talk. Vending machines are round the side if the queue is long.'],
+  }, { shirt: 0x2a8f86, pants: 0x23262d, skin: 0xd9a06f, hair: 0x2a1d14, hat: 'cap', hatColor: 0x23262d, apron: 0x7a4b2a });
+  sitter(65.65, 15.6, 66.5, 15.6, { cup: true, chat: true, seatY: -0.35, tableY: 0.81 });
+  sitter(67.35, 15.6, 66.5, 15.6, { cup: true, chat: true, seatY: -0.35, tableY: 0.81 });
+  sitter(72.85, 15.6, 72, 15.6, { cup: true, chat: true, seatY: -0.35, tableY: 0.81 });
 
   // Mechanic outside the garage (set once we know where the garage is).
   const homeB = buildings[bi('home')];
@@ -423,6 +509,18 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
         }
       } else if (n.route) {
         patrol(n, dt, t, px, pz);
+      } else if (n.typing) {
+        const p = n.person;
+        p.legL.rotation.x = p.legR.rotation.x = 1.5;
+        p.armL.rotation.x = 1.15 + Math.sin(t * 9 + n.phase) * 0.06;
+        p.armR.rotation.x = 1.15 + Math.sin(t * 8 + n.phase * 2) * 0.06;
+        p.group.children[0].rotation.x = -0.1; // leaning in toward the screen
+      } else if (n.chat) {
+        const p = n.person;
+        p.legL.rotation.x = p.legR.rotation.x = 1.5;
+        p.armL.rotation.x = 0.85 + Math.sin(t * 1.3 + n.phase) * 0.2;
+        p.armR.rotation.x = 0.85 + Math.sin(t * 1.1 + n.phase * 3) * 0.25;
+        p.armR.rotation.z = Math.sin(t * 0.9 + n.phase) * 0.12;
       } else if (n.home) {
         // friendly local: face the player when near, wave hello
         const dx = px - n.home.x;

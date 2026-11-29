@@ -23,6 +23,8 @@ export interface Box {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Optional: the obstacle only exists above this height (m), so a crouching walker can pass beneath it (e.g. a net). */
+  minY?: number;
 }
 
 export interface BuiltBuilding {
