@@ -114,6 +114,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     },
     /** Place the camera and update sky/lighting for the walker's world position. */
     update(x: number, z: number, lookYaw: number, lookPitch: number, bob: number): number {
+      park.update(performance.now() / 1000);
       const t = loopProgress(x, z);
       // Dev-only debug overrides (overhead camera, fog off) used for layout screenshots.
       const dbg = import.meta.env.DEV ? (globalThis as unknown as { __eyeY?: number; __fogOff?: boolean }) : null;

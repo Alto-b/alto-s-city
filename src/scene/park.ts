@@ -188,7 +188,7 @@ function buildCafe(): { group: THREE.Group; boxes: Box[] } {
 }
 
 /** The park in the middle of the loop: grass, paths, a fountain plaza, benches, trees, lamps, a café and the welcome gate. */
-export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Group; boxes: Box[] } {
+export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Group; boxes: Box[]; update: (t: number) => void } {
   const group = new THREE.Group();
   const boxes: Box[] = [];
   const rnd = mulberry32(99);
@@ -204,38 +204,103 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
     p.position.y = 0.035;
     group.add(p);
   }
-  const plaza = new THREE.Mesh(cyl, lit(0xd3ccbc, 0.5));
+  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64), lit(0xd3ccbc, 0.5)); // round, not an octagon
   plaza.scale.set(10.5 * K, 0.06, 10.5 * K);
   plaza.position.y = 0.04;
   group.add(plaza);
 
-  // Fountain: stone basin, water, pedestal, upper bowl, a jet and droplets.
-  const basin = new THREE.Mesh(cyl, lit(0x8d8579, 0.5));
-  basin.scale.set(4.4 * K, 0.65, 4.4 * K);
-  basin.position.y = 0.33;
+  // Fountain: a smooth hollow stone basin with the water below its rim, a pedestal and bowl, and animated water.
+  const SEG = 56;
+  const Ro = 4.4 * K;
+  const Ri = Ro - 0.3;
+  const stoneMat = lit(0x8d8579, 0.5);
+  stoneMat.side = THREE.DoubleSide;
+  const basin = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [new THREE.Vector2(0, 0.08), new THREE.Vector2(Ri, 0.08), new THREE.Vector2(Ri, 0.62), new THREE.Vector2(Ro, 0.62), new THREE.Vector2(Ro, 0.08)],
+      SEG,
+    ),
+    stoneMat,
+  );
   group.add(basin);
-  const water = new THREE.Mesh(cyl, glow(0x62c6f0));
-  water.scale.set(3.9 * K, 0.03, 3.9 * K);
-  water.position.y = 0.64;
-  group.add(water);
-  const ped = new THREE.Mesh(cyl, lit(0x9a9286, 0.5));
-  ped.scale.set(0.7, 1.7, 0.7);
-  ped.position.y = 1.0;
-  group.add(ped);
-  const bowl = new THREE.Mesh(cyl, lit(0xb3ab9d, 0.5));
-  bowl.scale.set(1.9 * K + 0.2, 0.22, 1.9 * K + 0.2);
-  bowl.position.y = 1.85;
-  group.add(bowl);
-  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.2, 8), glow(0xcfeeff));
-  jet.position.y = 3.1;
-  group.add(jet);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const d = new THREE.Mesh(sphere, glow(0xbfe7ff));
-    d.scale.set(0.09, 0.09, 0.09);
-    d.position.set(Math.cos(a) * 1.3, 1.7 + (i % 2) * 0.35, Math.sin(a) * 1.3);
-    group.add(d);
+
+  // Water: a swirling surface below the rim (no coplanar faces, so no flicker).
+  const [wc, wg] = canvas(256, 256);
+  const wgrad = wg.createRadialGradient(128, 128, 10, 128, 128, 128);
+  wgrad.addColorStop(0, '#7fd0f5');
+  wgrad.addColorStop(1, '#3a9fd6');
+  wg.fillStyle = wgrad;
+  wg.fillRect(0, 0, 256, 256);
+  wg.strokeStyle = 'rgba(255,255,255,0.5)';
+  wg.lineWidth = 5;
+  wg.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const a0 = (i / 16) * Math.PI * 2;
+    const r0 = 28 + (i % 4) * 26;
+    wg.beginPath();
+    wg.arc(128, 128, r0, a0, a0 + 0.9);
+    wg.stroke();
   }
+  const waterTex = tex(wc);
+  waterTex.center.set(0.5, 0.5);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(Ri - 0.02, SEG), new THREE.MeshBasicMaterial({ map: waterTex, color: 0xd8f1ff }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.5;
+  group.add(water);
+
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 1.5, SEG), lit(0x9a9286, 0.5));
+  ped.position.y = 0.8;
+  group.add(ped);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.25 * K + 0.5, 0.7, 0.28, SEG), lit(0xb3ab9d, 0.5));
+  bowl.position.y = 1.62;
+  group.add(bowl);
+  const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(1.25 * K + 0.38, SEG), new THREE.MeshBasicMaterial({ map: waterTex, color: 0xd8f1ff }));
+  bowlWater.rotation.x = -Math.PI / 2;
+  bowlWater.position.y = 1.77;
+  group.add(bowlWater);
+
+  // Rising jet (soft translucent column) + animated droplets: arcing streams that fall into the basin, and a centre fountain.
+  const jetMat = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.4, depthWrite: false });
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.16, 1, 16, 1, true), jetMat);
+  jet.position.y = 2.5;
+  group.add(jet);
+  const STREAMS = 12;
+  const PER = 7;
+  const DROPS = STREAMS * PER + 14;
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0.9 }), DROPS);
+  group.add(drops);
+  const dm = new THREE.Matrix4();
+  const dq = new THREE.Quaternion();
+  const bowlTop = 1.77;
+  const reach = Ri - 0.5;
+  function animate(t: number): void {
+    waterTex.rotation = t * 0.12;
+    let n = 0;
+    for (let i = 0; i < STREAMS; i++) {
+      const ang = (i / STREAMS) * Math.PI * 2;
+      for (let j = 0; j < PER; j++) {
+        const u = (t * 0.55 + j / PER + i * 0.037) % 1;
+        const d = 0.5 + u * (reach - 0.4);
+        const y = bowlTop + 0.55 * 4 * u * (1 - u) - (bowlTop - 0.52) * u * u;
+        const sc = 0.075 * (1 - u * 0.3);
+        dm.compose(new THREE.Vector3(Math.cos(ang) * d, y, Math.sin(ang) * d), dq, new THREE.Vector3(sc, sc, sc));
+        drops.setMatrixAt(n++, dm);
+      }
+    }
+    for (let k = 0; k < 14; k++) {
+      const u = (t * 0.7 + k / 14) % 1;
+      const y = bowlTop + 0.1 + 2.0 * 4 * u * (1 - u);
+      const sp = Math.sin(k * 2.4) * 0.12 * (0.3 + u);
+      const sc = 0.09 * (1.1 - u * 0.4);
+      dm.compose(new THREE.Vector3(sp, y, Math.cos(k * 2.4) * 0.12 * (0.3 + u)), dq, new THREE.Vector3(sc, sc, sc));
+      drops.setMatrixAt(n++, dm);
+    }
+    drops.instanceMatrix.needsUpdate = true;
+    const pulse = 1 + Math.sin(t * 5) * 0.05;
+    jet.scale.set(1, 1.7 * pulse, 1);
+    jet.position.y = bowlTop + 0.85 * pulse;
+  }
+  animate(0);
   boxes.push(around(0, 0, 4.6 * K, 4.6 * K));
 
   // Benches ringing the plaza, facing the fountain.
@@ -326,5 +391,5 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   const gate = buildGate();
   group.add(gate.group);
   boxes.push(...gate.boxes);
-  return { group, boxes };
+  return { group, boxes, update: animate };
 }
