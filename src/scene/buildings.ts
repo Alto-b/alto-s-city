@@ -187,7 +187,7 @@ function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   // Door, awning and sign on the front (+z in local space) face.
   const door = new THREE.Mesh(unitBox, accentMat);
   door.scale.set(spec.doorW ?? 1.8, 2.8, 0.2);
-  door.position.set(0, 1.4, D / 2 + 0.05);
+  door.position.set(0, 1.4, D / 2 + 0.12); // front face stands clear of the plinth (D/2 + 0.15), so they don't z-fight
   group.add(door);
   const awning = new THREE.Mesh(unitBox, trim);
   awning.scale.set(Math.min(W * 0.7, 14), 0.25, 1.6);

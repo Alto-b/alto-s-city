@@ -15,7 +15,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 520);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 420);
   camera.position.set(0, EYE_HEIGHT, 0);
 
   const sky = createSky(scene);
