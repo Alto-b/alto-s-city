@@ -1,6 +1,6 @@
 import type { District } from '../content';
 import type { BuiltBuilding } from '../scene/buildings';
-import { CAMPUS_X0 } from '../scene/buildings';
+import { CAMPUS_DEPTH, CAMPUS_HALF_W, CAMPUS_X0 } from '../scene/buildings';
 import { INNER_HALF, LOOP_HALF, MAP, ROADS, toWorld } from '../scene/layout';
 import { CAFE_BOX, GATE_X } from '../scene/park';
 import { h } from './dom';
@@ -229,7 +229,7 @@ function renderStatic(buildings: BuiltBuilding[]): HTMLCanvasElement {
     polygon(g, [toWorld(cf, 9, -at + 4), toWorld(cf, CAMPUS_X0, -at + 4), toWorld(cf, CAMPUS_X0, -at - 4), toWorld(cf, 9, -at - 4)]);
     g.fill();
     g.fillStyle = '#6b6477';
-    polygon(g, [toWorld(cf, CAMPUS_X0, -at + 42), toWorld(cf, CAMPUS_X0 + 34, -at + 42), toWorld(cf, CAMPUS_X0 + 34, -at - 42), toWorld(cf, CAMPUS_X0, -at - 42)]);
+    polygon(g, [toWorld(cf, CAMPUS_X0, -at + CAMPUS_HALF_W), toWorld(cf, CAMPUS_X0 + CAMPUS_DEPTH, -at + CAMPUS_HALF_W), toWorld(cf, CAMPUS_X0 + CAMPUS_DEPTH, -at - CAMPUS_HALF_W), toWorld(cf, CAMPUS_X0, -at - CAMPUS_HALF_W)]);
     g.fill();
   }
   // Dashed centre line on the loop.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMPUS_X0, EDU_ROAD_LENGTH, type Box } from './buildings';
+import { CAMPUS_DEPTH, CAMPUS_X0, EDU_ROAD_LENGTH, type Box } from './buildings';
 
 /** Half side of the loop's centreline: 60 m sides, a neighbourhood-sized block. */
 export const LOOP_HALF = 30;
@@ -47,7 +47,7 @@ export const START = { x: LOOP_HALF - 3, z: LOOP_HALF, yaw: Math.PI / 2 };
 export const MAP = {
   x0: -(LOOP_HALF + 56 + 16),
   x1: LOOP_HALF + 56 + 22,
-  z0: -(LOOP_HALF + CAMPUS_X0 + 62),
+  z0: -(LOOP_HALF + CAMPUS_X0 + CAMPUS_DEPTH + 8),
   z1: LOOP_HALF + EDU_ROAD_LENGTH + 5 + 26 + 12 + 8,
 };
 

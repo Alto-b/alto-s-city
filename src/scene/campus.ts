@@ -1,0 +1,367 @@
+import * as THREE from 'three';
+import type { Item } from '../content';
+import { CAMPUS_DEPTH, CAMPUS_HALF_W, CAMPUS_ROAD_HALF, CAMPUS_X0, campusSignTexture, createBuilding, logoTexture, type Box, type BuiltBuilding, type Spec, type WindowInstance } from './buildings';
+import { canvas, cyl, FONT, glow, lit, sphere, tex, unitBox, unitPlane } from './ctx';
+import { mulberry32 } from './rng';
+
+const MINT = 0x3ad6c0;
+
+/** Rounded top-down helper: plane lying on the ground. */
+function flatPlane(root: THREE.Object3D, mat: THREE.Material, x: number, z: number, sx: number, sz: number, y: number): void {
+  const m = new THREE.Mesh(unitPlane, mat);
+  m.rotation.x = -Math.PI / 2;
+  m.scale.set(sx, sz, 1);
+  m.position.set(x, y, z);
+  root.add(m);
+}
+
+/**
+ * The CodeFascia campus, in the campus road's street-local frame (x = outward from the loop, z = lateral).
+ *
+ * A branch road runs from the loop to a security gate (u = 0); a tree-lined avenue leads into a landscaped quad with a
+ * reflecting pool and footbridge, a logo monolith plaza, a volleyball court, an amphitheatre, picnic tables and lounge
+ * chairs. Two mid-rise wings flank the quad, a glass rotunda cafeteria sits off the avenue, and the HQ tower rises
+ * behind a glass atrium at the far end. u runs along the axis, v across it.
+ */
+export function buildCampus(item: Item, index: number, windows: WindowInstance[]): BuiltBuilding {
+  const rnd = mulberry32(index * 7919 + 13);
+  const root = new THREE.Group();
+  const boxes: Box[] = [];
+  const z0 = -item.at;
+  const X = (u: number) => CAMPUS_X0 + u;
+  const Z = (v: number) => z0 + v;
+  const solid = (u: number, v: number, hu: number, hv: number) => boxes.push({ minX: X(u - hu), maxX: X(u + hu), minZ: Z(v - hv), maxZ: Z(v + hv) });
+  const put = (geo: THREE.BufferGeometry, mat: THREE.Material, s: [number, number, number], u: number, y: number, v: number): THREE.Mesh => {
+    const m = new THREE.Mesh(geo, mat);
+    m.scale.set(...s);
+    m.position.set(X(u), y, Z(v));
+    root.add(m);
+    return m;
+  };
+  const flat = (mat: THREE.Material, u: number, v: number, su: number, sv: number, y: number) => flatPlane(root, mat, X(u), Z(v), su, sv, y);
+
+  const grass = lit(0x2f6a46, 0.5);
+  const paving = lit(0xbdb6a8, 0.5);
+  const roadMat = new THREE.MeshLambertMaterial({ color: 0x25252f });
+  const walkMat = new THREE.MeshLambertMaterial({ color: 0x7a7088 });
+  const wood = lit(0x8a6a48, 0.5);
+  const dark = lit(0x23262d, 0.35);
+  const stone = lit(0x8d8579, 0.5);
+  const mintGlow = glow(MINT);
+  const warm = glow(0xffe2a0);
+  const tint = (c: string, l: number) => '#' + new THREE.Color(c).offsetHSL(0, 0, l).getHexString();
+
+  // ---- Branch road from the loop to the gate (raised across the loop's sidewalk) ----
+  const roadLen = CAMPUS_X0 - 9.6;
+  const across = new THREE.Mesh(unitPlane, roadMat);
+  across.rotation.x = -Math.PI / 2;
+  across.scale.set(3.8, CAMPUS_ROAD_HALF * 2, 1);
+  across.position.set(7.9, 0.215, z0);
+  root.add(across);
+  const road = new THREE.Mesh(unitPlane, roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.scale.set(roadLen, CAMPUS_ROAD_HALF * 2, 1);
+  road.position.set(9.6 + roadLen / 2, 0.01, z0);
+  root.add(road);
+  for (const s of [-1, 1]) {
+    const walk = new THREE.Mesh(unitBox, walkMat);
+    walk.scale.set(roadLen, 0.2, 2.4);
+    walk.position.set(9.6 + roadLen / 2, 0.1, z0 + s * (CAMPUS_ROAD_HALF + 1.2));
+    root.add(walk);
+  }
+
+  // ---- Compound ground: grass everywhere, then the avenue, paths and plazas on top ----
+  flat(grass, CAMPUS_DEPTH / 2, 0, CAMPUS_DEPTH, CAMPUS_HALF_W * 2, 0.012);
+  flat(roadMat, 17, 0, 34, CAMPUS_ROAD_HALF * 2 + 2, 0.02); // avenue
+  for (const s of [-1, 1]) put(unitBox, paving, [34, 0.12, 3.2], 17, 0.06, s * 6.6); // avenue sidewalks
+  const dashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2, 0.14), new THREE.MeshBasicMaterial({ color: 0xb8a37a }), 6);
+  const dm = new THREE.Matrix4();
+  for (let i = 0; i < 6; i++) dashes.setMatrixAt(i, dm.makeRotationX(-Math.PI / 2).setPosition(X(4 + i * 5.5), 0.03, z0));
+  root.add(dashes);
+  put(unitBox, paving, [48, 0.05, 5], 58, 0.035, 0); // axis path through the quad
+  for (const u of [40, 76]) put(unitBox, paving, [4, 0.05, CAMPUS_HALF_W * 2 - 22], u, 0.035, 0); // cross paths
+  put(unitBox, paving, [26, 0.05, 4], 86, 0.035, 0); // forecourt in front of the atrium
+  put(new THREE.CylinderGeometry(1, 1, 1, 48), paving, [7.8, 0.06, 7.8], 70, 0.04, 0); // monolith plaza
+
+  // ---- Security gate: pillars, beam with the company sign, guard booth ----
+  const pillarMat = lit(0x2f3340, 0.5);
+  for (const s of [-1, 1]) {
+    put(unitBox, pillarMat, [1.5, 5.4, 1.5], 1, 2.7, s * 8.4);
+    solid(1, s * 8.4, 0.8, 0.8);
+  }
+  put(unitBox, pillarMat, [1.6, 1.2, 18.6], 1, 5.6, 0);
+  put(unitBox, mintGlow, [0.12, 0.12, 18.6], 0.1, 4.9, 0);
+  const gateSign = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: campusSignTexture(item.title), transparent: true }));
+  gateSign.scale.set(9.6, 2.4, 1);
+  gateSign.rotation.y = -Math.PI / 2;
+  gateSign.position.set(X(0.2), 7.4, Z(0));
+  root.add(gateSign);
+  const gateSignBack = gateSign.clone();
+  gateSignBack.rotation.y = Math.PI / 2;
+  gateSignBack.position.x = X(1.8);
+  root.add(gateSignBack);
+  put(unitBox, new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.45 }), [3.2, 2.8, 3.2], 4, 1.5, 10.8); // guard booth
+  put(unitBox, mintGlow, [3.5, 0.25, 3.5], 4, 3.05, 10.8);
+  solid(4, 10.8, 1.7, 1.7);
+
+  // ---- Perimeter wall with mint cap ----
+  for (const s of [-1, 1]) {
+    put(unitBox, stone, [CAMPUS_DEPTH - 6, 1.3, 0.5], 3 + (CAMPUS_DEPTH - 6) / 2, 0.65, s * CAMPUS_HALF_W);
+    put(unitBox, mintGlow, [CAMPUS_DEPTH - 6, 0.08, 0.6], 3 + (CAMPUS_DEPTH - 6) / 2, 1.34, s * CAMPUS_HALF_W);
+    solid(3 + (CAMPUS_DEPTH - 6) / 2, s * CAMPUS_HALF_W, (CAMPUS_DEPTH - 6) / 2, 0.4);
+  }
+
+  // ---- Reflecting pool + footbridge ----
+  put(unitBox, stone, [8.4, 0.4, 40], 55, 0.2, 0);
+  const poolWater = new THREE.MeshBasicMaterial({ color: 0x1b5a8c });
+  put(unitBox, poolWater, [7.2, 0.05, 38.4], 55, 0.34, 0);
+  for (const s of [-1, 1]) put(unitBox, mintGlow, [0.12, 0.06, 38.4], 55 + s * 3.7, 0.42, 0); // LED strips on the rim
+  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) put(sphere, glow(0x7fe0ff), [0.1, 0.05, 0.1], 55 + s * 1.4, 0.38, -16.8 + i * 4.8); // light dots in the water
+  put(unitBox, wood, [10.6, 0.22, 4], 55, 0.5, 0); // footbridge deck
+  for (const s of [-1, 1]) {
+    put(unitBox, dark, [10.6, 0.7, 0.1], 55, 0.95, s * 1.9);
+    put(unitBox, mintGlow, [10.6, 0.05, 0.12], 55, 1.32, s * 1.9);
+  }
+  solid(55, -11.2, 4.4, 8.6);
+  solid(55, 11.2, 4.4, 8.6);
+  solid(55, 0, 4.4, 0.5); // keeps the deck's edges tidy; the walkway itself stays clear (v within +/-2)
+  boxes.pop();
+
+  // ---- Logo monolith on a round plaza with a ring of benches ----
+  const mono = put(unitBox, lit(0x1d2a33, 0.4), [0.8, 6.6, 6.2], 70, 3.4, 0);
+  void mono;
+  put(unitBox, mintGlow, [0.9, 0.12, 6.4], 70, 6.7, 0);
+  put(unitBox, mintGlow, [0.9, 0.12, 6.4], 70, 0.12, 0);
+  const logoMat = new THREE.MeshBasicMaterial({ map: logoTexture(), transparent: true });
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(unitPlane, logoMat);
+    p.scale.set(5, 5, 1);
+    p.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+    p.position.set(X(70 + s * 0.45), 3.5, Z(0));
+    root.add(p);
+  }
+  solid(70, 0, 0.9, 3.2);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+    const b = new THREE.Mesh(unitBox, wood);
+    b.scale.set(2.1, 0.45, 0.6);
+    b.position.set(X(70 + Math.cos(a) * 6.2), 0.25, Z(Math.sin(a) * 6.2));
+    b.rotation.y = -a + Math.PI / 2;
+    root.add(b);
+    solid(70 + Math.cos(a) * 6.2, Math.sin(a) * 6.2, 1.1, 1.1);
+  }
+
+  // ---- Volleyball court ----
+  put(unitBox, lit(0xe4cf9a, 0.55), [13, 0.06, 8.6], 40, 0.04, -26);
+  for (const s of [-1, 1]) {
+    put(cyl, dark, [0.07, 2.4, 0.07], 40, 1.2, -26 + s * 4.5);
+    solid(40, -26 + s * 4.5, 0.25, 0.25);
+  }
+  put(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }), [0.04, 0.9, 9], 40, 2.0, -26);
+  put(unitBox, glow(0xffffff), [0.05, 0.08, 9], 40, 2.46, -26);
+
+  // ---- Amphitheatre: wooden stage and three stepped half-rings ----
+  put(new THREE.CylinderGeometry(1, 1, 1, 40), wood, [3.4, 0.3, 3.4], 44, 0.17, 22);
+  for (let k = 0; k < 3; k++) {
+    const rin = 4.2 + k * 1.5;
+    const rout = rin + 1.5;
+    const h = 0.32 * (k + 1);
+    const lathe = new THREE.LatheGeometry([new THREE.Vector2(rin, 0), new THREE.Vector2(rin, h), new THREE.Vector2(rout, h), new THREE.Vector2(rout, 0)], 40, -Math.PI / 2, Math.PI);
+    const mat = lit(k % 2 ? 0x9a9286 : 0xb3ab9d, 0.5);
+    mat.side = THREE.DoubleSide;
+    const m = new THREE.Mesh(lathe, mat);
+    m.position.set(X(44), 0, Z(22));
+    root.add(m);
+  }
+  solid(44, 22, 3.4, 3.4);
+  solid(44, 28, 7.6, 3.5);
+  for (const s of [-1, 1]) {
+    put(cyl, dark, [0.08, 3.6, 0.08], 44 + s * 4, 1.8, 19);
+    put(sphere, warm, [0.3, 0.2, 0.3], 44 + s * 4, 3.7, 19);
+  }
+
+  // ---- Picnic tables with umbrellas, and lounge chairs ----
+  const umb = [0xff7a8a, 0x5eead4, 0xffd36b, 0x7ec8ff];
+  [[64, -17], [64, 17], [79, -16], [79, 16]].forEach(([u, v], i) => {
+    put(unitBox, wood, [2.2, 0.1, 1.1], u, 0.8, v);
+    for (const s of [-1, 1]) put(unitBox, wood, [2.2, 0.08, 0.4], u, 0.45, v + s * 1.0);
+    for (const dx of [-0.8, 0.8]) put(unitBox, dark, [0.1, 0.75, 0.9], u + dx, 0.4, v);
+    put(cyl, dark, [0.04, 2.2, 0.04], u, 1.5, v);
+    put(new THREE.ConeGeometry(1, 1, 10), lit(umb[i % 4], 0.6), [1.7, 0.5, 1.7], u, 2.65, v);
+    solid(u, v, 1.4, 1.5);
+  });
+  const chairCols = [0x5eead4, 0xffd36b, 0xff7a8a, 0x7ec8ff];
+  [[48.5, -9, 1], [48.5, 9, 1], [61.5, -9, -1], [61.5, 9, -1], [48.5, -14, 1], [48.5, 14, 1], [61.5, -14, -1], [61.5, 14, -1]].forEach(([u, v, d], i) => {
+    const c = lit(chairCols[i % 4], 0.6);
+    put(unitBox, c, [0.8, 0.12, 0.9], u, 0.42, v);
+    const back = put(unitBox, c, [0.1, 0.9, 0.9], u - d * 0.4, 0.85, v);
+    back.rotation.z = d * 0.25;
+    for (const s of [-1, 1]) put(unitBox, c, [0.7, 0.08, 0.12], u, 0.62, v + s * 0.5);
+    solid(u, v, 0.6, 0.6);
+  });
+
+  // ---- Bike rack with colourful bikes, and the shuttle bus ----
+  put(unitBox, dark, [0.12, 0.4, 7], 10, 0.2, -11);
+  const bikeCols = [0xff7a8a, 0x5eead4, 0xffd36b, 0x7ec8ff, 0xb57bff];
+  for (let i = 0; i < 5; i++) {
+    const v = -13.6 + i * 1.3;
+    const col = lit(bikeCols[i], 0.7);
+    for (const du of [-0.55, 0.55]) {
+      const w = put(new THREE.TorusGeometry(0.33, 0.03, 6, 18), dark, [1, 1, 1], 10 + du, 0.38, v);
+      w.rotation.y = Math.PI / 2;
+    }
+    put(unitBox, col, [1.0, 0.06, 0.06], 10, 0.62, v);
+    put(unitBox, col, [0.06, 0.4, 0.06], 10 - 0.2, 0.5, v);
+  }
+  solid(10, -11, 1.3, 4);
+  const bus = lit(0x2f8f86, 0.6);
+  put(unitBox, bus, [10.4, 2.7, 3.0], 18, 1.7, 12.5);
+  put(unitBox, dark, [10.0, 0.9, 3.06], 18, 2.2, 12.5);
+  for (const du of [-3.4, 3.4]) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 14), dark, [1, 1, 1], 18 + du, 0.5, 12.5 + s * 1.5).rotation.x = Math.PI / 2;
+  const [bc, bg] = canvas(512, 96);
+  bg.fillStyle = '#e8fffb';
+  bg.font = `700 54px ${FONT}`;
+  bg.textAlign = 'center';
+  bg.textBaseline = 'middle';
+  bg.fillText('CODEFASCIA SHUTTLE', 256, 50);
+  const busSign = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(bc), transparent: true }));
+  busSign.scale.set(6, 0.9, 1);
+  busSign.position.set(X(18), 1.1, Z(14.02));
+  root.add(busSign);
+  solid(18, 12.5, 5.3, 1.6);
+
+  // ---- Glass rotunda cafeteria ("The Commons") ----
+  const [rc, rg] = canvas(512, 128);
+  rg.fillStyle = '#16212b';
+  rg.fillRect(0, 0, 512, 128);
+  for (let x = 0; x < 512; x += 32) {
+    for (let y = 16; y < 112; y += 48) {
+      rg.fillStyle = (x / 32 + y) % 3 ? '#ffd9a0' : '#27465c';
+      rg.fillRect(x + 4, y, 24, 36);
+    }
+  }
+  const rt = tex(rc);
+  rt.wrapS = THREE.RepeatWrapping;
+  rt.repeat.set(2, 1);
+  const rotMat = new THREE.MeshLambertMaterial({ map: rt, emissive: 0xffffff, emissiveMap: rt, emissiveIntensity: 0.8 });
+  put(new THREE.CylinderGeometry(1, 1, 1, 40), rotMat, [7.2, 5.6, 7.2], 20, 2.9, -22);
+  put(new THREE.CylinderGeometry(1, 1, 1, 40), lit(0x2a2f3a, 0.4), [7.8, 0.5, 7.8], 20, 5.9, -22);
+  put(new THREE.CylinderGeometry(1, 1, 1, 40), mintGlow, [7.85, 0.12, 7.85], 20, 5.62, -22);
+  put(new THREE.CylinderGeometry(1, 1, 1, 40), lit(0x2f6a46, 0.55), [6.6, 0.3, 6.6], 20, 6.3, -22); // green roof
+  solid(20, -22, 7.3, 7.3);
+  const [cc, cg] = canvas(512, 128);
+  cg.fillStyle = '#0b0e1a';
+  cg.fillRect(0, 0, 512, 128);
+  cg.strokeStyle = '#3ad6c0';
+  cg.lineWidth = 6;
+  cg.strokeRect(4, 4, 504, 120);
+  cg.fillStyle = '#e8fffb';
+  cg.font = `800 62px ${FONT}`;
+  cg.textAlign = 'center';
+  cg.textBaseline = 'middle';
+  cg.fillText('THE COMMONS', 256, 68);
+  const commons = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(cc) }));
+  commons.scale.set(4.6, 1.15, 1);
+  commons.position.set(X(20 - 7.5), 4.8, Z(-22));
+  commons.rotation.y = -Math.PI / 2;
+  root.add(commons);
+
+  // ---- Buildings: HQ tower (with a glass atrium in front) and two mid-rise wings ----
+  const sign = new THREE.MeshBasicMaterial({ map: campusSignTexture(item.title), transparent: true });
+  const emblem = new THREE.MeshBasicMaterial({ map: logoTexture(), transparent: true });
+  const specs: Spec[] = [
+    { item, windows, rnd, W: 30, D: 20, H: 46, color: item.color, cx: X(94), cz: z0, rotY: -Math.PI / 2, sides: 'both', doorW: 4, sign, strips: true, roofSign: sign, emblem, emblemSize: 9 },
+    { item, windows, rnd, W: 44, D: 14, H: 16, color: tint(item.color, 0.05), cx: X(58), cz: z0 - 40, rotY: 0, sides: 'none', doorW: 3, sign: null, strips: true },
+    { item, windows, rnd, W: 44, D: 14, H: 13, color: tint(item.color, 0.02), cx: X(58), cz: z0 + 40, rotY: Math.PI, sides: 'none', doorW: 3, sign: null, strips: true },
+  ];
+  specs.forEach((sp, i) => {
+    const { group, box } = createBuilding(sp);
+    if (i > 0) {
+      // vertical gardens along the wing fronts
+      for (let k = -2; k <= 2; k++) {
+        const g = new THREE.Mesh(unitBox, lit(0x2f8f5a, 0.6));
+        g.scale.set(4, 5.5, 0.3);
+        g.position.set(k * 8.4, 3.4, sp.D / 2 + 0.2);
+        group.add(g);
+      }
+    }
+    root.add(group);
+    boxes.push(box);
+  });
+  // glass atrium in front of the HQ tower
+  const glass = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+  const frame = lit(0x2f3340, 0.5);
+  put(unitBox, frame, [9, 0.5, 44], 80, 9.3, 0); // roof slab
+  put(unitBox, mintGlow, [9.2, 0.12, 44.2], 80, 9.0, 0);
+  for (const [v, w] of [[-12.5, 19], [12.5, 19]] as [number, number][]) {
+    put(unitBox, glass, [0.2, 9, w], 75.6, 4.5, v); // front glass wall, leaving a doorway in the middle
+    solid(75.6, v, 0.4, w / 2);
+  }
+  for (const s of [-1, 1]) {
+    put(unitBox, glass, [9, 9, 0.2], 80, 4.5, s * 22); // side walls
+    solid(80, s * 22, 4.5, 0.4);
+  }
+  for (let v = -22; v <= 22; v += 4.4) put(unitBox, frame, [0.3, 9, 0.3], 75.6, 4.5, v);
+
+  // ---- Trees, lamps, path lights ----
+  const keepOut: [number, number, number, number][] = [
+    [49, 61, -22, 22], // pool
+    [62, 78, -9, 9], // monolith plaza
+    [33, 47, -31, -21], // volleyball
+    [38, 52, 12, 31], // amphitheatre
+    [12, 30, -30, -14], // rotunda
+    [10, 28, 8, 16], // bus bay
+    [60, 83, -20, 20], // tables/paths
+  ];
+  const free = (u: number, v: number) => !keepOut.some(([a, b, c, d]) => u > a - 1.5 && u < b + 1.5 && v > c - 1.5 && v < d + 1.5) && !(u > 34 && Math.abs(v) < 3.6);
+  const trees: { u: number; v: number; s: number; round: boolean }[] = [];
+  for (let u = 7; u <= 33; u += 6) for (const s of [-1, 1]) trees.push({ u, v: s * 10.4, s: 1 + rnd() * 0.3, round: true }); // avenue
+  for (let tries = 0; tries < 800 && trees.length < 64; tries++) {
+    const u = 36 + rnd() * 66;
+    const v = (rnd() * 2 - 1) * (CAMPUS_HALF_W - 3);
+    if (!free(u, v) || (u > 82 && Math.abs(v) < 24) || (u > 28 && Math.abs(v) > 31 && u < 82)) continue; // not in front of the atrium or inside the wings
+    if (trees.some((t) => Math.hypot(t.u - u, t.v - v) < 4.5)) continue;
+    trees.push({ u, v, s: 0.9 + rnd() * 0.7, round: rnd() < 0.55 });
+  }
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 1.7, 6), new THREE.MeshLambertMaterial({ color: 0x4a3626 }), trees.length);
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 3.6, 7), new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), trees.length);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1.6, 9, 7), new THREE.MeshLambertMaterial({ color: 0x3b8a52 }), trees.length);
+  const q = new THREE.Quaternion();
+  const tm = new THREE.Matrix4();
+  trees.forEach((t, i) => {
+    const sc = new THREE.Vector3(t.s, t.s, t.s);
+    trunks.setMatrixAt(i, tm.compose(new THREE.Vector3(X(t.u), 0.85 * t.s, Z(t.v)), q, sc));
+    cones.setMatrixAt(i, t.round ? tm.makeScale(0, 0, 0) : tm.compose(new THREE.Vector3(X(t.u), 3.4 * t.s, Z(t.v)), q, sc));
+    balls.setMatrixAt(i, t.round ? tm.compose(new THREE.Vector3(X(t.u), 3.1 * t.s, Z(t.v)), q, sc) : tm.makeScale(0, 0, 0));
+    solid(t.u, t.v, 0.9, 0.9);
+  });
+  root.add(trunks, cones, balls);
+
+  const lamps: { u: number; v: number }[] = [];
+  for (let u = 8; u <= 32; u += 12) for (const s of [-1, 1]) lamps.push({ u, v: s * 5.6 });
+  for (let u = 40; u <= 80; u += 10) for (const s of [-1, 1]) lamps.push({ u, v: s * 3.4 });
+  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.11, 4.6, 6), new THREE.MeshLambertMaterial({ color: 0x2c2c38 }), lamps.length);
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 8, 6), warm, lamps.length);
+  lamps.forEach((l, i) => {
+    poles.setMatrixAt(i, tm.makeTranslation(X(l.u), 2.3, Z(l.v)));
+    bulbs.setMatrixAt(i, tm.makeTranslation(X(l.u), 4.7, Z(l.v)));
+    solid(l.u, l.v, 0.3, 0.3);
+  });
+  root.add(poles, bulbs);
+  // string lights across the avenue between opposite lamps
+  for (const u of [8, 20, 32]) {
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const v = -5.6 + t * 11.2;
+      put(sphere, warm, [0.07, 0.07, 0.07], u, 4.55 - Math.sin(t * Math.PI) * 0.7, v);
+    }
+  }
+  // mint path-edge lights along the axis path
+  const edge = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.1, 0.22), mintGlow, 2 * 17);
+  let n = 0;
+  for (let u = 35; u <= 83; u += 3) for (const s of [-1, 1]) if (!(u > 49 && u < 61) && !(u > 62 && u < 78)) edge.setMatrixAt(n++, tm.makeTranslation(X(u), 0.1, Z(s * 2.7)));
+  edge.count = n;
+  root.add(edge);
+
+  return { group: root, item, boxes };
+}

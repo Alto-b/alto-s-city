@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { content } from '../content';
-import { buildBuilding, buildCampus, buildCollege, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
+import { buildCampus } from './campus';
+import { buildBuilding, buildCollege, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
 import { buildHome } from './home';
 import { boxToWorld, frameMatrix, LOOP_HALF, loopProgress, ROADS } from './layout';
 import { buildPark } from './park';

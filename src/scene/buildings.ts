@@ -5,7 +5,10 @@ import { mulberry32 } from './rng';
 export const STREET_HALF = 9.5; // distance from street centre to building fronts
 export const BUILDING_DEPTH = 13;
 export const EDU_ROAD_LENGTH = 36; // the Education road ends at the college gate
-export const CAMPUS_X0 = 54; // where the campus branch road ends and the plaza begins
+export const CAMPUS_X0 = 54;
+/** The CodeFascia compound beyond the gate: how deep (along the branch road) and how wide (each side of its axis). */
+export const CAMPUS_DEPTH = 110;
+export const CAMPUS_HALF_W = 48; // where the campus branch road ends and the plaza begins
 export const CAMPUS_ROAD_HALF = 4;
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -100,7 +103,7 @@ function drawLogo(g: CanvasRenderingContext2D, x: number, y: number, s: number):
   g.stroke();
 }
 
-function logoTexture(): THREE.CanvasTexture {
+export function logoTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   drawLogo(c.getContext('2d')!, 0, 0, 512);
@@ -108,7 +111,7 @@ function logoTexture(): THREE.CanvasTexture {
 }
 
 /** Company sign: logo + name, no section label. */
-function campusSignTexture(name: string): THREE.CanvasTexture {
+export function campusSignTexture(name: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 256;
@@ -256,7 +259,7 @@ function officeSignTexture(name: string, descriptor: string): THREE.CanvasTextur
   return t;
 }
 
-interface Spec {
+export interface Spec {
   item: Item;
   windows: WindowInstance[];
   rnd: () => number;
@@ -280,7 +283,7 @@ interface Spec {
   roofSignW?: number;
 }
 
-function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
+export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   const { item, windows, rnd, W, D, H } = spec;
   const group = new THREE.Group();
   // Office towers get near-continuous glass ribbons floor by floor; other buildings get a punched-window grid.
@@ -516,76 +519,6 @@ export function buildBuilding(item: Item, index: number, windows: WindowInstance
   const root = new THREE.Group();
   root.add(group);
   return { group: root, item, boxes: [box] };
-}
-
-/**
- * The CodeFascia campus: a branch road off the main street leading to a paved plaza, framed by two wings
- * and a main tower with two flanking towers. The logo appears on the facade and the rooftop sign.
- */
-export function buildCampus(item: Item, index: number, windows: WindowInstance[]): BuiltBuilding {
-  const rnd = mulberry32(index * 7919 + 13);
-  const root = new THREE.Group();
-  const z0 = -item.at;
-  const boxes: Box[] = [];
-
-  const roadMat = new THREE.MeshLambertMaterial({ color: 0x25252f });
-  const walkMat = new THREE.MeshLambertMaterial({ color: 0x7a7088 });
-
-  // Branch road: over the main sidewalk (raised), then at ground level up to the plaza.
-  const across = new THREE.Mesh(unitPlane, roadMat);
-  across.rotation.x = -Math.PI / 2;
-  across.scale.set(3.8, CAMPUS_ROAD_HALF * 2, 1);
-  across.position.set(7.9, 0.215, z0);
-  root.add(across);
-  const roadLen = CAMPUS_X0 - 9.6;
-  const road = new THREE.Mesh(unitPlane, roadMat);
-  road.rotation.x = -Math.PI / 2;
-  road.scale.set(roadLen, CAMPUS_ROAD_HALF * 2, 1);
-  road.position.set(9.6 + roadLen / 2, 0.01, z0);
-  root.add(road);
-  for (const s of [-1, 1]) {
-    const walk = new THREE.Mesh(unitBox, walkMat);
-    walk.scale.set(roadLen, 0.2, 2.4);
-    walk.position.set(9.6 + roadLen / 2, 0.1, z0 + s * (CAMPUS_ROAD_HALF + 1.2));
-    root.add(walk);
-  }
-  const dashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2, 0.14), new THREE.MeshBasicMaterial({ color: 0xb8a37a }), 8);
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < 8; i++) dashes.setMatrixAt(i, m.makeRotationX(-Math.PI / 2).setPosition(13 + i * 6, 0.03, z0));
-  root.add(dashes);
-
-  // Plaza
-  const plaza = new THREE.Mesh(unitBox, new THREE.MeshLambertMaterial({ color: 0x8a8296 }));
-  plaza.scale.set(34, 0.16, 84);
-  plaza.position.set(CAMPUS_X0 + 17, 0.08, z0);
-  root.add(plaza);
-  const rug = new THREE.Mesh(unitBox, new THREE.MeshBasicMaterial({ map: logoTexture() }));
-  rug.scale.set(12, 0.02, 12);
-  rug.position.set(CAMPUS_X0 + 18, 0.17, z0);
-  root.add(rug);
-
-  const roofSign = new THREE.MeshBasicMaterial({ map: campusSignTexture(item.title), transparent: true });
-  const doorSign = roofSign;
-  const emblem = new THREE.MeshBasicMaterial({ map: logoTexture(), transparent: true });
-  const tint = (c: string, l: number) => '#' + new THREE.Color(c).offsetHSL(0, 0, l).getHexString();
-
-  const towerX = CAMPUS_X0 + 42; // tower centre x
-  const parts: Spec[] = [
-    // main tower, facing the road
-    { item, windows, rnd, W: 26, D: 24, H: 58, color: item.color, cx: towerX, cz: z0, rotY: -Math.PI / 2, sides: 'both', doorW: 4, sign: doorSign, strips: true, roofSign, emblem },
-    // flanking towers
-    { item, windows, rnd, W: 18, D: 22, H: 40, color: tint(item.color, 0.04), cx: towerX, cz: z0 - 24, rotY: -Math.PI / 2, sides: 'both', doorW: 3, sign: null, strips: true },
-    { item, windows, rnd, W: 18, D: 22, H: 46, color: tint(item.color, -0.03), cx: towerX, cz: z0 + 24, rotY: -Math.PI / 2, sides: 'both', doorW: 3, sign: null, strips: true },
-    // low wings framing the plaza, facing each other
-    { item, windows, rnd, W: 22, D: 12, H: 26, color: tint(item.color, 0.06), cx: CAMPUS_X0 + 14, cz: z0 - 40, rotY: 0, sides: 'both', sign: null },
-    { item, windows, rnd, W: 22, D: 12, H: 30, color: tint(item.color, 0.02), cx: CAMPUS_X0 + 14, cz: z0 + 40, rotY: Math.PI, sides: 'both', sign: null },
-  ];
-  for (const p of parts) {
-    const { group, box } = createBuilding(p);
-    root.add(group);
-    boxes.push(box);
-  }
-  return { group: root, item, boxes };
 }
 
 /** Gate sign: "Indira Gandhi Group of Institutions" with a small crest. */

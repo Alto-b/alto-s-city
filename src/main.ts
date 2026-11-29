@@ -50,7 +50,7 @@ type View = { x: number; z: number; yaw: number; pitch: number; via: { x: number
 function localView(it: Item): View {
   if (it.style === 'campus') {
     // Down the branch road onto the plaza, facing the main tower.
-    return { x: CAMPUS_X0 + 18, z: -it.at, yaw: -Math.PI / 2, pitch: 0.16, via: [{ x: 0, z: -it.at }] };
+    return { x: CAMPUS_X0 + 4, z: -it.at, yaw: -Math.PI / 2, pitch: 0.16, via: [{ x: 0, z: -it.at }] };
   }
   if (it.style === 'college') {
     // On the road, a little way before the gate, looking at the gateway and the quad beyond.
@@ -201,7 +201,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
   const GAZE_MAX = 90;
   const GAZE_GRACE_MS = 900;
   /** How close you must be (distance to the building's footprint) for its card to show when looked at. */
-  const gazeRange = (it: Item) => (it.style === 'campus' || it.style === 'home' || it.style === 'college' || it.side === 'end' ? 18 : 12);
+  const gazeRange = (it: Item) => (it.style === 'campus' ? 48 : it.style === 'home' || it.style === 'college' || it.side === 'end' ? 18 : 12);
   const distTo = (i: number) =>
     Math.min(
       ...w.buildings[i].boxes.map((b) =>
