@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import type { Box } from './buildings';
+import { CAMPUS_X0, type Box } from './buildings';
 
-/** Half side of the loop's centreline: 90 m sides. */
-export const LOOP_HALF = 45;
+/** Half side of the loop's centreline: 60 m sides, a neighbourhood-sized block. */
+export const LOOP_HALF = 30;
+/** Half size of the park inside the loop (inner edge of the inner sidewalk). */
+export const INNER_HALF = LOOP_HALF - 9.6;
 
 export interface Road {
   id: string;
@@ -28,16 +30,24 @@ export const ROADS: Record<string, Road> = {
   north: { id: 'north', ox: -LOOP_HALF, oz: -LOOP_HALF, theta: -Math.PI / 2, length: 2 * LOOP_HALF, kind: 'loop', junction: LOOP_HALF },
   east: { id: 'east', ox: LOOP_HALF, oz: -LOOP_HALF, theta: Math.PI, length: 2 * LOOP_HALF, kind: 'loop', junction: LOOP_HALF },
   // Education road: south, leaving the loop's south side outward.
-  edu: { id: 'edu', ox: 0, oz: LOOP_HALF, theta: Math.PI, length: 55, kind: 'branch' },
+  edu: { id: 'edu', ox: 0, oz: LOOP_HALF, theta: Math.PI, length: 38, kind: 'branch' },
   // Experience road: west.
-  exp: { id: 'exp', ox: -LOOP_HALF, oz: 0, theta: Math.PI / 2, length: 80, kind: 'branch' },
+  exp: { id: 'exp', ox: -LOOP_HALF, oz: 0, theta: Math.PI / 2, length: 56, kind: 'branch' },
   // Home + garage road: east.
-  homeRoad: { id: 'homeRoad', ox: LOOP_HALF, oz: 0, theta: -Math.PI / 2, length: 75, kind: 'branch' },
+  homeRoad: { id: 'homeRoad', ox: LOOP_HALF, oz: 0, theta: -Math.PI / 2, length: 56, kind: 'branch' },
   // Virtual frame along the loop's north side travelling west, so the campus branch leaves to the north (outer) side.
   campus: { id: 'campus', ox: LOOP_HALF, oz: -LOOP_HALF, theta: Math.PI / 2, length: 0, kind: 'virtual' },
 };
 
-export const START = { x: 36, z: LOOP_HALF, yaw: Math.PI / 2 };
+export const START = { x: LOOP_HALF - 3, z: LOOP_HALF, yaw: Math.PI / 2 };
+
+/** World extents of everything walkable (for the map and movement bounds). */
+export const MAP = {
+  x0: -(LOOP_HALF + 56 + 16),
+  x1: LOOP_HALF + 56 + 22,
+  z0: -(LOOP_HALF + CAMPUS_X0 + 62),
+  z1: LOOP_HALF + 38 + 14,
+};
 
 export function frameMatrix(r: Road): THREE.Matrix4 {
   return new THREE.Matrix4().makeRotationY(r.theta).setPosition(r.ox, 0, r.oz);

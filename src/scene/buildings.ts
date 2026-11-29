@@ -4,7 +4,7 @@ import { mulberry32 } from './rng';
 
 export const STREET_HALF = 9.5; // distance from street centre to building fronts
 export const BUILDING_DEPTH = 13;
-export const CAMPUS_X0 = 58; // where the campus branch road ends and the plaza begins
+export const CAMPUS_X0 = 54; // where the campus branch road ends and the plaza begins
 export const CAMPUS_ROAD_HALF = 4;
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);

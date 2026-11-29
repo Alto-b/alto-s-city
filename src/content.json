@@ -41,7 +41,7 @@
       "id": "igcas",
       "district": "education",
       "side": "left",
-      "at": 24,
+      "at": 22,
       "kicker": "Education · 2020–2023",
       "title": "Indira Gandhi College",
       "meta": "Bachelor of Computer Applications, Artificial Intelligence · 2020 – 2023",
@@ -49,14 +49,14 @@
         "Indira Gandhi College of Arts and Science — where the foundations of computing and AI were laid."
       ],
       "color": "#6b4fa8",
-      "height": 16,
+      "height": 12,
       "road": "edu"
     },
     {
       "id": "webskie",
       "district": "experience",
       "side": "right",
-      "at": 26,
+      "at": 20,
       "kicker": "Experience · 2023–2024",
       "title": "Webskie Informatics",
       "meta": "Flutter Developer · Full-time · Jun 2023 – May 2024 · Kerala (Hybrid)",
@@ -68,14 +68,14 @@
         "Web Development"
       ],
       "color": "#2f7f86",
-      "height": 20,
+      "height": 15,
       "road": "exp"
     },
     {
       "id": "gostops",
       "district": "experience",
       "side": "left",
-      "at": 52,
+      "at": 42,
       "kicker": "Experience · 2024–2026",
       "title": "goSTOPS",
       "meta": "Flutter Developer · Full-time · May 2024 – Sep 2026 · Bengaluru (On-site)",
@@ -87,14 +87,14 @@
         "Application Architecture"
       ],
       "color": "#c2704a",
-      "height": 26,
+      "height": 20,
       "road": "exp"
     },
     {
       "id": "codefascia-co",
       "district": "codefascia",
       "side": "right",
-      "at": 45,
+      "at": 30,
       "kicker": "CodeFascia",
       "title": "CodeFascia",
       "meta": "Founder · Self-employed · Jan 2022 – Present · Kochi (Remote)",
@@ -115,7 +115,7 @@
       "id": "projects",
       "district": "projects",
       "side": "left",
-      "at": 25,
+      "at": 17,
       "kicker": "Projects",
       "title": "Things I've Built",
       "body": [
@@ -207,7 +207,7 @@
         }
       ],
       "color": "#4d63b8",
-      "height": 22,
+      "height": 17,
       "width": 16,
       "depth": 16,
       "road": "north"
@@ -216,7 +216,7 @@
       "id": "skills",
       "district": "skills",
       "side": "left",
-      "at": 66,
+      "at": 44,
       "kicker": "Skills",
       "title": "What I Work With",
       "body": [
@@ -230,14 +230,14 @@
         "Clean Architecture · DDD · SOLID"
       ],
       "color": "#2a7f9a",
-      "height": 24,
+      "height": 18,
       "road": "north"
     },
     {
       "id": "home",
       "district": "passions",
       "side": "left",
-      "at": 40,
+      "at": 32,
       "style": "home",
       "kicker": "Passions",
       "title": "Home",
