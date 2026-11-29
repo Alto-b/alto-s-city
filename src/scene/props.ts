@@ -21,6 +21,8 @@ export function buildBigGround(): THREE.Mesh {
 export interface RoadSpec {
   length: number;
   loop: boolean;
+  /** No end barrier: the road continues into something (a gate). */
+  open?: boolean;
 }
 
 /**
@@ -53,9 +55,11 @@ export function buildRoadSurface(spec: RoadSpec): THREE.Group {
     plane(ROAD_HALF * 2, WALK_W, 0, 0.215, -(ROAD_HALF + WALK_W / 2), roadMat); // crosses the loop's outer sidewalk
     walk(-(ROAD_HALF + WALK_W / 2), -(ROAD_HALF + WALK_W), -length);
     walk(ROAD_HALF + WALK_W / 2, -(ROAD_HALF + WALK_W), -length);
+    if (!spec.open) {
     const barrier = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF * 2 + 7.2, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xc9a227 }));
     barrier.position.set(0, 0.25, -length - 0.5);
     g.add(barrier);
+    }
   }
 
   const start = loop ? 3 : 12;

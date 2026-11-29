@@ -15,7 +15,7 @@ const INNER = INNER_HALF;
 
 /** Where each district's button sits on the full map (world metres). */
 const ANCHORS: Record<string, { x: number; z: number }> = {
-  education: { x: 0, z: LOOP_HALF + ROADS.edu.length + 7 },
+  education: { x: 14, z: LOOP_HALF + ROADS.edu.length - 2 },
   experience: { x: -(LOOP_HALF + ROADS.exp.length * 0.55), z: -9 },
   projects: { x: -13, z: -(LOOP_HALF + 27) },
   codefascia: { x: 0, z: Z0 + 9 },

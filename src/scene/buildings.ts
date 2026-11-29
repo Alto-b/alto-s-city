@@ -4,12 +4,15 @@ import { mulberry32 } from './rng';
 
 export const STREET_HALF = 9.5; // distance from street centre to building fronts
 export const BUILDING_DEPTH = 13;
+export const EDU_ROAD_LENGTH = 36; // the Education road ends at the college gate
 export const CAMPUS_X0 = 54; // where the campus branch road ends and the plaza begins
 export const CAMPUS_ROAD_HALF = 4;
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const unitPlane = new THREE.PlaneGeometry(1, 1);
 const unitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
+const cyl = new THREE.CylinderGeometry(1, 1, 1, 14);
+const sphere = new THREE.SphereGeometry(1, 10, 8);
 const ACCENT = '#5eead4';
 
 export interface Box {
@@ -345,6 +348,148 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
     boxes.push(box);
   }
   return { group: root, item, boxes };
+}
+
+/** Gate sign: "Indira Gandhi Group of Institutions" with a small crest. */
+function collegeGateTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#1b1233';
+  g.beginPath();
+  g.roundRect(6, 6, 1012, 244, 30);
+  g.fill();
+  g.lineWidth = 7;
+  g.strokeStyle = '#e8c36a';
+  g.stroke();
+  // crest: open book under a star
+  g.fillStyle = '#e8c36a';
+  g.beginPath();
+  g.arc(128, 128, 78, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#1b1233';
+  g.beginPath();
+  g.arc(128, 128, 66, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#e8c36a';
+  g.beginPath();
+  g.moveTo(80, 140);
+  g.quadraticCurveTo(104, 120, 128, 140);
+  g.quadraticCurveTo(152, 120, 176, 140);
+  g.lineTo(176, 172);
+  g.quadraticCurveTo(152, 152, 128, 172);
+  g.quadraticCurveTo(104, 152, 80, 172);
+  g.closePath();
+  g.fill();
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    const b = a + Math.PI / 5;
+    g.beginPath();
+    g.moveTo(128 + Math.cos(a) * 30, 92 + Math.sin(a) * 30);
+    g.lineTo(128 + Math.cos(b) * 12, 92 + Math.sin(b) * 12);
+    g.lineTo(128 + Math.cos(a + (2 * Math.PI) / 5) * 30, 92 + Math.sin(a + (2 * Math.PI) / 5) * 30);
+    g.fill();
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff';
+  g.font = `800 82px ${FONT}`;
+  g.fillText('INDIRA GANDHI', 608, 98);
+  g.fillStyle = '#e8c36a';
+  g.font = `700 50px ${FONT}`;
+  g.fillText('GROUP OF INSTITUTIONS', 608, 180);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/**
+ * The college: a gateway at the end of the Education road, then a central lawn quad with paths, a flagpole, benches and
+ * trees, framed by a main block at the back and two wings along the sides. Built in the road's street-local frame
+ * (the road runs along -z and ends at z = -EDU_ROAD_LENGTH).
+ */
+export function buildCollege(item: Item, index: number, windows: WindowInstance[]): BuiltBuilding {
+  const rnd = mulberry32(index * 7919 + 13);
+  const root = new THREE.Group();
+  const boxes: Box[] = [];
+  const L = EDU_ROAD_LENGTH;
+  const at = (x: number, z: number, hx: number, hz: number) => boxes.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
+  const lit = (color: number, k = 0.35) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: k });
+  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, s: [number, number, number], p: [number, number, number]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.scale.set(...s);
+    m.position.set(...p);
+    root.add(m);
+    return m;
+  };
+  const stone = lit(0xbdb6a8, 0.45);
+
+  // ---- Gateway across the end of the road ----
+  const gz = -(L + 1.5);
+  const pillar = lit(0x3b2d5c, 0.45);
+  for (const x of [-10.6, 10.6]) {
+    mesh(unitBox, pillar, [1.8, 7, 1.8], [x, 3.5, gz]);
+    mesh(unitBox, lit(0xe8c36a, 0.6), [2.1, 0.4, 2.1], [x, 7.2, gz]);
+    at(x, gz, 1, 1);
+  }
+  mesh(unitBox, pillar, [23.2, 1.8, 1.6], [0, 7.6, gz]);
+  mesh(unitBox, lit(0xe8c36a, 0.6), [23.2, 0.2, 0.2], [0, 6.6, gz + 0.8]);
+  mesh(unitPlane, new THREE.MeshBasicMaterial({ map: collegeGateTexture(), transparent: true }), [16, 4, 1], [0, 8.85, gz + 0.82]);
+
+  // ---- Quad: lawn, paths, plaza, flagpole ----
+  const z0 = -(L + 5); // front edge of the lawn
+  const depth = 26;
+  const zc = z0 - depth / 2;
+  const lawn = mesh(unitPlane, lit(0x2f6a46, 0.45), [28, depth, 1], [0, 0.015, zc]);
+  lawn.rotation.x = -Math.PI / 2;
+  mesh(unitBox, stone, [4.2, 0.05, depth + 8], [0, 0.04, z0 - depth / 2 + 1]); // central path, gate to main block
+  mesh(unitBox, stone, [28, 0.05, 3], [0, 0.04, zc]); // cross path
+  mesh(cyl, lit(0xd3ccbc, 0.5), [4.2, 0.06, 4.2], [0, 0.045, zc]);
+  mesh(cyl, lit(0x8d8579, 0.5), [1.1, 0.5, 1.1], [0, 0.3, zc]); // monument base
+  mesh(cyl, lit(0xf1eee7, 0.6), [0.07, 9, 0.07], [0, 4.6, zc]); // flagpole
+  mesh(unitPlane, new THREE.MeshBasicMaterial({ color: 0x6b4fa8, side: THREE.DoubleSide }), [2.6, 1.5, 1], [1.4, 8.2, zc]);
+  at(0, zc, 1.3, 1.3);
+
+  // ---- Buildings ----
+  const tint = (l: number) => '#' + new THREE.Color(item.color).offsetHSL(0, 0, l).getHexString();
+  const H = item.height;
+  const parts = [
+    // main block, facing the road
+    { W: 26, D: 12, H: H + 3, cx: 0, cz: z0 - depth - 6, rotY: 0, color: item.color, sign: undefined as undefined | null, doorW: 3.2 },
+    // wings, facing the quad
+    { W: 22, D: 12, H: H - 1, cx: -20, cz: z0 - 14, rotY: Math.PI / 2, color: tint(0.06), sign: null, doorW: 2.4 },
+    { W: 22, D: 12, H: H - 2, cx: 20, cz: z0 - 14, rotY: -Math.PI / 2, color: tint(0.03), sign: null, doorW: 2.4 },
+  ];
+  for (const p of parts) {
+    const { group, box } = createBuilding({ item, windows, rnd, W: p.W, D: p.D, H: p.H, color: p.color, cx: p.cx, cz: p.cz, rotY: p.rotY, sides: 'none', sign: p.sign, doorW: p.doorW });
+    root.add(group);
+    boxes.push(box);
+  }
+
+  // ---- Trees and benches on the lawn ----
+  const trunkM = new THREE.MeshLambertMaterial({ color: 0x4a3626 });
+  const leafM = new THREE.MeshLambertMaterial({ color: 0x3b8a52 });
+  for (const sx of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const x = sx * (8.5 + (i % 2) * 1.2);
+      const z = z0 - 5 - i * 7;
+      const sc = 0.9 + rnd() * 0.5;
+      mesh(cyl, trunkM, [0.16 * sc, 1.6 * sc, 0.16 * sc], [x, 0.8 * sc, z]);
+      mesh(sphere, leafM, [1.4 * sc, 1.3 * sc, 1.4 * sc], [x, 2.6 * sc, z]);
+      at(x, z, 0.9, 0.9);
+    }
+  const seat = lit(0x6b4a2a, 0.5);
+  for (const sx of [-1, 1])
+    for (const dz of [-5.5, 5.5]) {
+      mesh(unitBox, seat, [0.5, 0.1, 1.8], [sx * 3.6, 0.45, zc + dz]);
+      mesh(unitBox, seat, [0.08, 0.5, 1.8], [sx * 3.85, 0.78, zc + dz]);
+      at(sx * 3.7, zc + dz, 0.5, 1.0);
+    }
+
+  const inside: Box = { minX: -26, maxX: 26, minZ: z0 - depth - 12, maxZ: gz + 1 };
+  return { group: root, item, boxes, inside };
 }
 
 /** Lamp positions along the campus branch road (added to the shared lamp instancing). */

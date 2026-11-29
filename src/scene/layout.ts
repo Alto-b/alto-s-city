@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMPUS_X0, type Box } from './buildings';
+import { CAMPUS_X0, EDU_ROAD_LENGTH, type Box } from './buildings';
 
 /** Half side of the loop's centreline: 60 m sides, a neighbourhood-sized block. */
 export const LOOP_HALF = 30;
@@ -17,6 +17,8 @@ export interface Road {
   kind: 'loop' | 'branch' | 'virtual';
   /** Loop sides: along-distance of the branch that leaves this side (so props skip the junction). */
   junction?: number;
+  /** Branches normally end in a barrier; an open end leads somewhere (e.g. the college gate). */
+  open?: boolean;
 }
 
 /**
@@ -30,7 +32,7 @@ export const ROADS: Record<string, Road> = {
   north: { id: 'north', ox: -LOOP_HALF, oz: -LOOP_HALF, theta: -Math.PI / 2, length: 2 * LOOP_HALF, kind: 'loop', junction: LOOP_HALF },
   east: { id: 'east', ox: LOOP_HALF, oz: -LOOP_HALF, theta: Math.PI, length: 2 * LOOP_HALF, kind: 'loop', junction: LOOP_HALF },
   // Education road: south, leaving the loop's south side outward.
-  edu: { id: 'edu', ox: 0, oz: LOOP_HALF, theta: Math.PI, length: 38, kind: 'branch' },
+  edu: { id: 'edu', ox: 0, oz: LOOP_HALF, theta: Math.PI, length: EDU_ROAD_LENGTH, kind: 'branch', open: true },
   // Experience road: west.
   exp: { id: 'exp', ox: -LOOP_HALF, oz: 0, theta: Math.PI / 2, length: 56, kind: 'branch' },
   // Home + garage road: east.
@@ -46,7 +48,7 @@ export const MAP = {
   x0: -(LOOP_HALF + 56 + 16),
   x1: LOOP_HALF + 56 + 22,
   z0: -(LOOP_HALF + CAMPUS_X0 + 62),
-  z1: LOOP_HALF + 38 + 14,
+  z1: LOOP_HALF + EDU_ROAD_LENGTH + 5 + 26 + 12 + 8,
 };
 
 export function frameMatrix(r: Road): THREE.Matrix4 {

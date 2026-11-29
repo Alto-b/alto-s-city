@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { content } from '../content';
-import { buildBuilding, buildCampus, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
+import { buildBuilding, buildCampus, buildCollege, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
 import { buildHome } from './home';
 import { boxToWorld, frameMatrix, LOOP_HALF, loopProgress, ROADS } from './layout';
 import { buildPark } from './park';
@@ -44,7 +44,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   for (const r of Object.values(ROADS)) {
     if (r.kind === 'virtual') continue;
     const f = frameOf(r.id);
-    const spec = { length: r.length, loop: r.kind === 'loop', junction: r.junction };
+    const spec = { length: r.length, loop: r.kind === 'loop', junction: r.junction, open: r.open };
     f.add(buildRoadSurface(spec));
     const props = buildRoadProps(spec, bulbMat, seed++);
     f.add(props.group);
@@ -61,7 +61,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   const buildings: BuiltBuilding[] = items.map((item, i) => {
     const road = ROADS[item.road];
     const local: WindowInstance[] = [];
-    const b = item.style === 'campus' ? buildCampus(item, i, local) : item.style === 'home' ? buildHome(item) : buildBuilding(item, i, local);
+    const b = item.style === 'campus' ? buildCampus(item, i, local) : item.style === 'college' ? buildCollege(item, i, local) : item.style === 'home' ? buildHome(item) : buildBuilding(item, i, local);
     frameOf(road.id).add(b.group);
     const fm = frameMatrix(road);
     for (const w of local) windowInstances.push({ matrix: w.matrix.clone().premultiply(fm), lit: w.lit });

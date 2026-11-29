@@ -40,17 +40,18 @@
     {
       "id": "igcas",
       "district": "education",
-      "side": "left",
-      "at": 22,
+      "side": "end",
+      "at": 0,
       "kicker": "Education · 2020–2023",
-      "title": "Indira Gandhi College",
+      "title": "Indira Gandhi Group of Institutions",
       "meta": "Bachelor of Computer Applications, Artificial Intelligence · 2020 – 2023",
       "body": [
-        "Indira Gandhi College of Arts and Science — where the foundations of computing and AI were laid."
+        "Indira Gandhi College of Arts and Science, part of the Indira Gandhi Group of Institutions: where the foundations of computing and AI were laid."
       ],
       "color": "#6b4fa8",
       "height": 12,
-      "road": "edu"
+      "road": "edu",
+      "style": "college"
     },
     {
       "id": "webskie",
