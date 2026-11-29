@@ -189,11 +189,6 @@ export function addGarage(ctx: Ctx, o: GarageOpts): void {
   park(ktm390Adv(), 5.0, 1.0, -0.3, 0.5, 1.08);
 }
 
-/** Roadside "MODIFIKASI CARTEL" sign on a post, to be placed by the caller (returns the mesh + material). */
-export function garageSignMaterial(text: string): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ map: signTexture(text), transparent: true });
-}
-
 /** Hazard-striped kerb texture material. */
 export function hazardMaterial(): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map: hazardTexture() });

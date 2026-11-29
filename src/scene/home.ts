@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Item } from '../content';
 import { STREET_HALF, type Box, type BuiltBuilding } from './buildings';
 import { createCtx, FLOOR, glow, HOME_H, lit, unitBox, unitPlane, type Ctx } from './ctx';
-import { addGarage, GARAGE_D, GARAGE_H, GARAGE_SETBACK, GARAGE_W, garageSignMaterial, hazardMaterial } from './garage';
+import { addGarage, GARAGE_D, GARAGE_H, GARAGE_SETBACK, GARAGE_W, hazardMaterial } from './garage';
 import { buildBedroom, buildGamer, buildKitchen, buildLiving } from './rooms';
 
 const HOME_X0 = 2; // shared wall between garage and home
@@ -148,10 +148,6 @@ export function buildHome(item: Item): BuiltBuilding {
   ctx.add(unitBox, lit(0x8a8296, 0.3), [total + 4, 0.16, sb], [mid, 0.08, D / 2 + sb / 2]);
   const hazard = ctx.add(unitPlane, hazardMaterial(), [total + 4, 0.7, 1], [mid, 0.18, D / 2 + sb - 0.4]);
   hazard.rotation.x = -Math.PI / 2;
-  const postX = garageCx - GARAGE_W / 2 - 1.5;
-  ctx.add(new THREE.CylinderGeometry(1, 1, 1, 8), lit(0x39404d, 0.4), [0.1, 4.4, 0.1], [postX, 2.2, D / 2 + sb - 1.2]);
-  ctx.add(unitPlane, garageSignMaterial('MODIFIKASI CARTEL'), [6, 6 * (160 / 1024), 1], [postX, 4.3, D / 2 + sb - 1.1]);
-  ctx.solid(postX, D / 2 + sb - 1.2, 0.3, 0.3);
 
   // ---- Zones (world AABBs) for room-based cards ----
   const zones: { id: string; box: Box }[] = [
