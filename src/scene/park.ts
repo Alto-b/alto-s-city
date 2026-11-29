@@ -588,7 +588,7 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   const flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 6, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), 4 * 14);
   const col = new THREE.Color();
   let fi = 0;
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+  for (const [sx, sz] of [[-1, -1], [-1, 1], [1, 1]]) { // (+x, -z) is the café's front door, so no bed there
     const bed = new THREE.Mesh(unitBox, lit(0x5a3d28, 0.45));
     bed.scale.set(3.2, 0.35, 1.3);
     bed.position.set(sx * 9.6, 0.18, sz * 9.6);
@@ -604,6 +604,7 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
       fi++;
     }
   }
+  flowers.count = fi;
   group.add(flowers);
 
   const cafe = buildCafe();

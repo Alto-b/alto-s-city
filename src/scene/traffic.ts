@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Box } from './buildings';
 import { LOOP_HALF } from './layout';
 import { Path, roundedSquare, yawFor } from './paths';
+import { profile } from './carmodel';
 import { makePerson, randomLook } from './people';
 import { mulberry32 } from './rng';
 import { cyl, glow, lit, unitBox } from './ctx';
@@ -40,15 +41,6 @@ function wheel(g: THREE.Group, x: number, z: number, r = WHEEL_R, w = 0.22): THR
   pivot.add(m);
   g.add(pivot);
   return pivot;
-}
-
-/** Extrude a side profile (x = model z, y = height) across the car's width, centred on x = 0. */
-function profile(pts: [number, number][], width: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
-  geo.translate(0, 0, -width / 2);
-  geo.rotateY(-Math.PI / 2);
-  return geo;
 }
 
 /** Hatchback / sedan, forward = -z: sloped hood, windscreen and rear window, glass band, roof, mirrors and wheels. */

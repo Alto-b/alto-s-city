@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Box } from './buildings';
+import { carBodyGeometry } from './carmodel';
 import { mulberry32 } from './rng';
 
 const around = (x: number, z: number, hx: number, hz: number): Box => ({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
@@ -141,18 +142,37 @@ export function buildRoadProps(
     if (nearJunction(a) || nearJunction(a + 4)) continue;
     for (const side of [-1, 1]) {
       if (rnd() < 0.7) continue;
-      cars.push({ x: side * 3.9, z: -(a + rnd() * 4), c: palette[Math.floor(rnd() * palette.length)] });
+      cars.push({ x: side * 4.95, z: -(a + rnd() * 4), c: palette[Math.floor(rnd() * palette.length)] });
     }
   }
-  const body = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 0.8, 4.2), new THREE.MeshLambertMaterial({ color: 0xffffff }), cars.length);
-  const cabin = new THREE.InstancedMesh(new THREE.BoxGeometry(1.7, 0.7, 2.2), new THREE.MeshLambertMaterial({ color: 0x1a2236 }), cars.length);
+  // Parked at the kerb (outside the traffic lanes at +/-2.8), nose along their side's direction of travel.
+  const kinds = cars.map((_, i) => i % 3 === 0);
+  const sedans = cars.filter((_, i) => kinds[i]);
+  const hatches = cars.filter((_, i) => !kinds[i]);
   const col = new THREE.Color();
-  cars.forEach((c, i) => {
-    body.setMatrixAt(i, m.makeTranslation(c.x, 0.65, c.z));
-    cabin.setMatrixAt(i, m.makeTranslation(c.x, 1.35, c.z + 0.2));
-    body.setColorAt(i, col.set(c.c));
-    boxes.push(around(c.x, c.z, 1.1, 2.2));
-  });
-  group.add(body, cabin);
+  const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.26, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x15161b });
+  const paintMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  for (const [list, sedan] of [[sedans, true], [hatches, false]] as const) {
+    if (!list.length) continue;
+    const body = new THREE.InstancedMesh(carBodyGeometry(sedan), paintMat, list.length);
+    const wheels = new THREE.InstancedMesh(wheelGeo, wheelMat, list.length * 4);
+    const L = sedan ? 4.3 : 3.7;
+    list.forEach((c, i) => {
+      const yaw = c.x > 0 ? Math.PI : 0;
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      body.setMatrixAt(i, m.compose(new THREE.Vector3(c.x, 0, c.z), q, new THREE.Vector3(1, 1, 1)));
+      body.setColorAt(i, col.set(c.c));
+      const wz = L / 2 - 0.75;
+      let k = 0;
+      for (const sx of [-0.8, 0.8]) for (const sz of [-wz, wz]) {
+        const off = new THREE.Vector3(sx, 0.35, sz).applyQuaternion(q);
+        wheels.setMatrixAt(i * 4 + k++, m.makeTranslation(c.x + off.x, off.y, c.z + off.z));
+      }
+      boxes.push(around(c.x, c.z, 1.05, L / 2 + 0.1));
+    });
+    group.add(body, wheels);
+  }
   return { group, boxes, lampSpots };
 }
