@@ -150,6 +150,8 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     const person = makePerson(look, 0.96 + rnd() * 0.1);
     root.add(person.group);
     const n: Npc = { person, path, s, dir, speed, phase: rnd() * 6, yaw: 0, night: rnd() < 0.5 };
+    n.box = { minX: 1e5, maxX: 1e5, minZ: 1e5, maxZ: 1e5 }; // moves with the walker so you can't walk through them
+    boxes.push(n.box);
     npcs.push(n);
     return n;
   };
@@ -382,7 +384,10 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
       if (n.path) {
         // ambient walker
         g.visible = !(n.night && night > 0.65);
-        if (!g.visible) continue;
+        if (!g.visible) {
+          if (n.box) n.box.minX = n.box.maxX = 1e5;
+          continue;
+        }
         const len = n.path.len;
         const dist = Math.hypot(g.position.x - px, g.position.z - pz);
         const hold = dist < 1.3;
@@ -410,6 +415,12 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
         n.person.armL.rotation.x = -swing * 0.8;
         n.person.armR.rotation.x = swing * 0.8;
         g.position.y += Math.abs(Math.sin(t * 6.2 + n.phase)) * (hold ? 0 : 0.03);
+        if (n.box) {
+          n.box.minX = p.x - 0.35;
+          n.box.maxX = p.x + 0.35;
+          n.box.minZ = p.z - 0.35;
+          n.box.maxZ = p.z + 0.35;
+        }
       } else if (n.route) {
         patrol(n, dt, t, px, pz);
       } else if (n.home) {

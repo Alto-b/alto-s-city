@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Item } from '../content';
 import { CAMPUS_DEPTH, CAMPUS_HALF_W, CAMPUS_ROAD_HALF, CAMPUS_X0, campusSignTexture, createBuilding, logoTexture, type Box, type BuiltBuilding, type Spec, type WindowInstance } from './buildings';
 import { canvas, cyl, FONT, glow, lit, sphere, tex, unitBox, unitPlane } from './ctx';
@@ -36,6 +37,125 @@ function flatPlane(root: THREE.Object3D, mat: THREE.Material, x: number, z: numb
   m.scale.set(sx, sz, 1);
   m.position.set(x, y, z);
   root.add(m);
+}
+
+
+/** A proper bicycle (long axis = x, forward = +x, ~1.7 m long, 1.05 m to the bars) as one vertex-coloured mesh. */
+function bicycleGeometry(frame: number, basket = false): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const paint = (g: THREE.BufferGeometry, color: number): THREE.BufferGeometry => {
+    const out = g.index ? g.toNonIndexed() : g;
+    out.deleteAttribute('uv');
+    const c = new THREE.Color(color);
+    const n = out.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
+    out.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return out;
+  };
+  /** A round-ish bar from (x0, y0) to (x1, y1) in the bike's side plane, at lateral offset z. */
+  const bar = (x0: number, y0: number, x1: number, y1: number, t: number, color: number, z = 0) => {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const g = new THREE.BoxGeometry(len, t, t);
+    g.rotateZ(Math.atan2(y1 - y0, x1 - x0));
+    g.translate((x0 + x1) / 2, (y0 + y1) / 2, z);
+    parts.push(paint(g, color));
+  };
+  const R = 0.34;
+  const rear = { x: -0.52, y: R };
+  const front = { x: 0.52, y: R };
+  const bb = { x: -0.1, y: 0.3 };
+  const seatTop = { x: -0.24, y: 0.9 };
+  const headTop = { x: 0.34, y: 0.9 };
+  const headBot = { x: 0.4, y: 0.72 };
+  for (const hub of [rear, front]) {
+    const tyre = new THREE.TorusGeometry(R, 0.035, 6, 24);
+    tyre.translate(hub.x, hub.y, 0);
+    parts.push(paint(tyre, 0x15161b));
+    const rim = new THREE.TorusGeometry(R - 0.045, 0.012, 4, 24);
+    rim.translate(hub.x, hub.y, 0);
+    parts.push(paint(rim, 0xc9ccd4));
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI;
+      bar(hub.x - Math.cos(a) * (R - 0.05), hub.y - Math.sin(a) * (R - 0.05), hub.x + Math.cos(a) * (R - 0.05), hub.y + Math.sin(a) * (R - 0.05), 0.008, 0xb9bcc6);
+    }
+    const hubG = new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8);
+    hubG.rotateX(Math.PI / 2);
+    hubG.translate(hub.x, hub.y, 0);
+    parts.push(paint(hubG, 0x8a8f9c));
+  }
+  // diamond frame
+  bar(rear.x, rear.y, bb.x, bb.y, 0.028, frame, 0.04); // chain stay
+  bar(rear.x, rear.y, seatTop.x, seatTop.y, 0.022, frame, 0.04); // seat stay
+  bar(bb.x, bb.y, seatTop.x, seatTop.y, 0.036, frame); // seat tube
+  bar(seatTop.x, seatTop.y - 0.03, headTop.x, headTop.y - 0.03, 0.036, frame); // top tube
+  bar(bb.x, bb.y, headBot.x, headBot.y, 0.048, frame); // down tube
+  bar(headBot.x, headBot.y, headTop.x, headTop.y, 0.04, frame); // head tube
+  bar(headBot.x, headBot.y, front.x, front.y, 0.026, 0x2a2d35, 0.05); // fork
+  bar(headBot.x, headBot.y, front.x, front.y, 0.026, 0x2a2d35, -0.05);
+  // stem, handlebars and grips
+  bar(headTop.x, headTop.y, headTop.x - 0.05, 1.04, 0.03, 0x2a2d35);
+  const barG = new THREE.BoxGeometry(0.03, 0.03, 0.56);
+  barG.translate(headTop.x - 0.05, 1.04, 0);
+  parts.push(paint(barG, 0x2a2d35));
+  for (const sz of [-1, 1]) {
+    const grip = new THREE.BoxGeometry(0.05, 0.04, 0.1);
+    grip.translate(headTop.x - 0.05, 1.04, sz * 0.27);
+    parts.push(paint(grip, 0x111116));
+  }
+  // saddle + post
+  bar(seatTop.x, seatTop.y, seatTop.x - 0.02, 0.97, 0.025, 0x8a8f9c);
+  const saddle = new THREE.BoxGeometry(0.26, 0.05, 0.13);
+  saddle.translate(seatTop.x - 0.03, 0.99, 0);
+  parts.push(paint(saddle, 0x6b3f26));
+  // chainring, crank and pedals
+  const ring = new THREE.CylinderGeometry(0.09, 0.09, 0.02, 14);
+  ring.rotateX(Math.PI / 2);
+  ring.translate(bb.x, bb.y, 0.05);
+  parts.push(paint(ring, 0xb9bcc6));
+  bar(bb.x, bb.y, bb.x + 0.09, bb.y - 0.14, 0.025, 0x8a8f9c, 0.09);
+  bar(bb.x, bb.y, bb.x - 0.09, bb.y + 0.14, 0.025, 0x8a8f9c, -0.09);
+  for (const [px, py, pz] of [[bb.x + 0.09, bb.y - 0.14, 0.14], [bb.x - 0.09, bb.y + 0.14, -0.14]] as [number, number, number][]) {
+    const pedal = new THREE.BoxGeometry(0.11, 0.02, 0.07);
+    pedal.translate(px, py, pz);
+    parts.push(paint(pedal, 0x15161b));
+  }
+  // coloured mudguards over both wheels
+  for (const hub of [rear, front]) {
+    const guard = new THREE.TorusGeometry(R + 0.045, 0.012, 4, 14, 1.35);
+    guard.rotateZ(Math.PI / 2 - 0.675);
+    guard.scale(1, 1, 4.5);
+    guard.translate(hub.x, hub.y, 0);
+    parts.push(paint(guard, frame));
+  }
+  // rear carrier, chain, bell, brake levers and reflectors
+  bar(rear.x - 0.05, 0.78, rear.x - 0.3, 0.78, 0.02, 0x2a2d35, 0.06);
+  bar(rear.x - 0.05, 0.78, rear.x - 0.3, 0.78, 0.02, 0x2a2d35, -0.06);
+  bar(rear.x - 0.3, 0.78, rear.x - 0.3, 0.8, 0.02, 0x2a2d35);
+  bar(bb.x, bb.y + 0.09, rear.x, rear.y + 0.035, 0.012, 0x1a1a1f, 0.06);
+  bar(bb.x, bb.y - 0.09, rear.x, rear.y - 0.035, 0.012, 0x1a1a1f, 0.06);
+  const bell = new THREE.CylinderGeometry(0.03, 0.035, 0.03, 8);
+  bell.translate(headTop.x - 0.05, 1.09, 0.1);
+  parts.push(paint(bell, 0xd9d9e0));
+  for (const sz of [-1, 1]) {
+    bar(headTop.x - 0.04, 1.06, headTop.x + 0.07, 1.04, 0.012, 0x15161b, sz * 0.2);
+    const refl = new THREE.BoxGeometry(0.04, 0.03, 0.01);
+    refl.translate(rear.x, rear.y + 0.14, sz * 0.045);
+    parts.push(paint(refl, 0xff7a1a));
+  }
+  const rearLight = new THREE.BoxGeometry(0.04, 0.05, 0.05);
+  rearLight.translate(rear.x - 0.3, 0.8, 0);
+  parts.push(paint(rearLight, 0xff2d2d));
+  const lamp = new THREE.BoxGeometry(0.06, 0.05, 0.06);
+  lamp.translate(headTop.x + 0.06, 0.98, 0);
+  parts.push(paint(lamp, 0xfff1c8));
+  bar(rear.x + 0.2, 0.3, rear.x + 0.34, 0.01, 0.02, 0x2a2d35, 0.1);
+  if (basket) {
+    const b = new THREE.BoxGeometry(0.28, 0.16, 0.34);
+    b.translate(headTop.x + 0.2, 0.98, 0);
+    parts.push(paint(b, 0xc8995a));
+  }
+  return mergeGeometries(parts)!;
 }
 
 /**
@@ -322,17 +442,19 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
   });
 
   // ---- Bike rack with colourful bikes, and the shuttle bus ----
-  put(unitBox, dark, [0.12, 0.4, 7], 10, 0.2, -11);
-  const bikeCols = [0xff7a8a, 0x5eead4, 0xffd36b, 0x7ec8ff, 0xb57bff];
+  // a concrete pad with a low wheel rail, and five bicycles standing on their kickstands
+  put(unitBox, paving, [2.6, 0.05, 7.2], 10, 0.025, -11);
+  put(unitBox, dark, [0.08, 0.28, 7], 11.15, 0.19, -11);
+  const bikeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // keep the paint saturated at night: add a share of the vertex colour as emissive light
+  bikeMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * 0.6;');
+  };
+  const bikeCols = [0xff3b5c, 0x14d9b8, 0xffc21a, 0x2f8cff, 0xa24bff];
   for (let i = 0; i < 5; i++) {
     const v = -13.6 + i * 1.3;
-    const col = lit(bikeCols[i], 0.7);
-    for (const du of [-0.55, 0.55]) {
-      const w = put(new THREE.TorusGeometry(0.33, 0.03, 6, 18), dark, [1, 1, 1], 10 + du, 0.38, v);
-      w.rotation.y = Math.PI / 2;
-    }
-    put(unitBox, col, [1.0, 0.06, 0.06], 10, 0.62, v);
-    put(unitBox, col, [0.06, 0.4, 0.06], 10 - 0.2, 0.5, v);
+    const bike = put(bicycleGeometry(bikeCols[i], i % 2 === 0), bikeMat, [1, 1, 1], 10, 0.05, v);
+    bike.rotation.y = i % 2 ? 0.08 : -0.06; // nudged so they don't look cloned
   }
   solid(10, -11, 1.3, 4);
   const bus = lit(0x2f8f86, 0.6);
