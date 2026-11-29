@@ -209,6 +209,8 @@ function boot(w: ReturnType<typeof createWorld>): void {
     );
   let active: Item | null = null;
   let openItem: Item | null = null;
+  let npcAt: { x: number; z: number } | null = null;
+  let openNpcAt: { x: number; z: number } | null = null;
   let lostAt = 0;
   window.addEventListener('keydown', (e) => {
     if (document.body.dataset.mode !== 'walk') return;
@@ -216,6 +218,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
       if (card.isOpen) card.close();
       else if (active) {
         openItem = active;
+        openNpcAt = npcAt;
         card.render(cardFor(active));
         card.toggle();
       }
@@ -259,23 +262,36 @@ function boot(w: ReturnType<typeof createWorld>): void {
     // The pill follows the crosshair: the building under the screen centre, within range (it lingers a moment so it
     // doesn't flicker). V / tapping the pill expands the details card, which stays until closed or you walk away.
     const hit = w.gaze(GAZE_MAX);
-    if (hit && distTo(hit.index) <= gazeRange(items[hit.index]) + (items[hit.index] === active ? 3 : 0)) {
+    const npc = w.gazeNpc(9);
+    const buildingOk = !!hit && distTo(hit.index) <= gazeRange(items[hit.index]) + (items[hit.index] === active ? 3 : 0);
+    if (npc && (!buildingOk || npc.distance <= hit!.distance)) {
       lostAt = 0;
-      active = items[hit.index];
+      active = npc.item;
+      npcAt = { x: npc.x, z: npc.z };
+    } else if (buildingOk) {
+      lostAt = 0;
+      active = items[hit!.index];
+      npcAt = null;
     } else if (active) {
       lostAt = lostAt || now;
       if (now - lostAt > 350) {
         active = null;
         lostAt = 0;
+        npcAt = null;
       }
     }
     card.point(active ? cardFor(active) : null);
     if (card.isOpen) {
-      if (active) openItem = active;
-      if (!openItem || distTo(items.indexOf(openItem)) > gazeRange(openItem) + 4) {
+      if (active) {
+        openItem = active;
+        openNpcAt = npcAt;
+      }
+      const oi = openItem;
+      const tooFar = !oi ? true : openNpcAt ? Math.hypot(openNpcAt.x - ctl.x, openNpcAt.z - ctl.z) > 10 : distTo(items.indexOf(oi)) > gazeRange(oi) + 4;
+      if (!oi || tooFar) {
         openItem = null;
         card.close();
-      } else card.render(cardFor(openItem)); // dedupes by id, so it only re-renders when the room changes
+      } else card.render(cardFor(oi)); // dedupes by id, so it only re-renders when the room changes
     } else openItem = null;
 
     const bob = reduceMotion ? 0 : Math.sin(now * 0.011) * 0.035 * ctl.speed;

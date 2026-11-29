@@ -6,7 +6,9 @@ import { buildHome } from './home';
 import { boxToWorld, frameMatrix, LOOP_HALF, loopProgress, ROADS } from './layout';
 import { buildPark } from './park';
 import { buildBigGround, buildCornerPieces, buildRoadProps, buildRoadSurface } from './props';
+import { createPeople } from './people';
 import { createSky } from './sky';
+import { createTraffic } from './traffic';
 
 const EYE_HEIGHT = 1.7;
 
@@ -75,6 +77,10 @@ export function createWorld(canvas: HTMLCanvasElement) {
   const windows = makeWindows(windowInstances);
   scene.add(windows.mesh);
 
+  const people = createPeople(scene, boxes, buildings);
+  const traffic = createTraffic(scene, boxes);
+  let lastT = performance.now();
+
   const off = new THREE.Color(0x55432e);
   const on = new THREE.Color(0xffe2a0);
 
@@ -125,6 +131,11 @@ export function createWorld(canvas: HTMLCanvasElement) {
       const s = sky.update(t, camera.position);
       windows.material.color.setScalar(0.3 + 0.7 * s.night);
       bulbMat.color.lerpColors(off, on, s.night);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      people.update(dt, x, z, s.night);
+      traffic.update(dt, x, z);
       return s.night;
     },
     /** Building under a screen point (NDC), within 200 units. */
@@ -136,6 +147,10 @@ export function createWorld(canvas: HTMLCanvasElement) {
     gaze(maxDist: number): { index: number; distance: number } | null {
       raycaster.setFromCamera(centre, camera);
       return cast(maxDist);
+    },
+    /** Friendly local under the crosshair, within `maxDist`. */
+    gazeNpc(maxDist: number) {
+      return people.gaze(camera, maxDist);
     },
     setPixelRatio(r: number): void {
       renderer.setPixelRatio(r);
