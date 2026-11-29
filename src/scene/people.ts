@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Item } from '../content';
 import { content } from '../content';
 import { CAMPUS_X0, EDU_ROAD_LENGTH, type Box, type BuiltBuilding } from './buildings';
+import { bridgeHeight } from './campus';
 import { LOOP_HALF, ROADS, toWorld } from './layout';
 import { Path, roundedSquare, yawFor } from './paths';
 import { mulberry32 } from './rng';
@@ -30,6 +31,8 @@ export interface PersonLook {
   hat?: 'cap' | 'chef' | 'helmet' | 'beanie';
   hatColor?: number;
   apron?: number;
+  /** Uniform details: belt colour, chest badge, shoulder radio, tie, epaulettes, cap badge. */
+  uniform?: { belt: number; tie?: number; badge?: boolean; radio?: boolean; epaulettes?: boolean };
 }
 export interface Person {
   group: THREE.Group;
@@ -58,8 +61,16 @@ export function makePerson(look: PersonLook, scale = 1): Person {
     paint(new THREE.SphereGeometry(0.14, 10, 8), look.skin, 0, 1.64, 0),
     paint(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), look.hair, 0, 1.66, 0.01),
   ];
+  if (look.uniform) {
+    const u = look.uniform;
+    parts.push(paint(box(0.46, 0.07, 0.27), u.belt, 0, 0.9, 0), paint(box(0.07, 0.06, 0.02), 0xd9b648, 0, 0.9, -0.14));
+    if (u.tie) parts.push(paint(box(0.06, 0.3, 0.02), u.tie, 0, 1.3, -0.128));
+    if (u.badge) parts.push(paint(box(0.075, 0.09, 0.02), 0xd9b648, 0.11, 1.32, -0.128));
+    if (u.radio) parts.push(paint(box(0.08, 0.13, 0.06), 0x15171c, -0.13, 1.28, -0.14), paint(box(0.015, 0.1, 0.015), 0x15171c, -0.15, 1.4, -0.14));
+    if (u.epaulettes) parts.push(paint(box(0.12, 0.025, 0.2), 0x15171c, -0.17, 1.455, 0), paint(box(0.12, 0.025, 0.2), 0x15171c, 0.17, 1.455, 0));
+  }
   if (look.apron) parts.push(paint(box(0.4, 0.4, 0.03), look.apron, 0, 1.06, -0.14));
-  if (look.hat === 'cap') parts.push(paint(box(0.3, 0.07, 0.3), look.hatColor ?? 0x2a5fb0, 0, 1.76, 0), paint(box(0.26, 0.03, 0.14), look.hatColor ?? 0x2a5fb0, 0, 1.74, -0.2));
+  if (look.hat === 'cap') parts.push(paint(box(0.3, 0.07, 0.3), look.hatColor ?? 0x2a5fb0, 0, 1.76, 0), paint(box(0.26, 0.03, 0.14), look.hatColor ?? 0x2a5fb0, 0, 1.74, -0.2), ...(look.uniform ? [paint(box(0.07, 0.07, 0.02), 0xd9b648, 0, 1.77, -0.155)] : []));
   if (look.hat === 'chef') parts.push(paint(new THREE.CylinderGeometry(0.15, 0.13, 0.26, 10), 0xffffff, 0, 1.86, 0));
   if (look.hat === 'helmet') parts.push(paint(new THREE.SphereGeometry(0.19, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), look.hatColor ?? 0xc0392b, 0, 1.67, 0));
   if (look.hat === 'beanie') parts.push(paint(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), look.hatColor ?? 0xd9534f, 0, 1.68, 0));
@@ -90,6 +101,15 @@ export interface Talk {
   lines: string[];
 }
 
+interface RouteStop {
+  x: number;
+  z: number;
+  wait: number;
+  pose: 'stand' | 'look' | 'sit';
+  /** What to face while waiting here (defaults to the walking direction). */
+  face?: { x: number; z: number };
+}
+
 interface Npc {
   person: Person;
   path?: Path;
@@ -103,6 +123,11 @@ interface Npc {
   yaw: number;
   box?: Box;
   seated?: boolean;
+  /** Scripted patrol: stand, look around, walk, sit. */
+  route?: RouteStop[];
+  ri?: number;
+  rwait?: number;
+  rmoving?: boolean;
   night: boolean; // ambient walker that heads home at night
 }
 
@@ -203,15 +228,41 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     lines: ['Fresh brews, baked daily. Take a seat on the terrace: the fountain is best at dusk.', 'The café wall out back is covered in graffiti: coffee, travel and code, the three things that keep the city running.'],
   }, { shirt: 0xf1eee7, pants: 0x2b3445, skin: 0xb7794b, hair: 0x111111, hat: 'cap', hatColor: 0x2a8f86, apron: 0x7a4b2a });
 
-  const gate = campusPt(5.5, 6.2);
-  friendly(gate, campusPt(5.5, 0), {
+  // The security guard patrols: stands his post and looks around, steps into the booth to sit, comes out, strolls up the
+  // avenue and back.
+  const post = campusPt(5.2, 6.4);
+  const door = campusPt(4, 8.4);
+  const seat = campusPt(4.2, 11.0);
+  const deskLook = campusPt(4.2, 13);
+  const guard = friendly(post, campusPt(5.2, 0), {
     role: 'CodeFascia · Security',
     name: 'Suresh',
     lines: [
       'This is the CodeFascia campus. Alto founded it in January 2022: an independent software team building mobile and web products for clients.',
       'Walk up the avenue: the quad, the pool and the amphitheatre are open to visitors. The big tower at the end is HQ.',
     ],
-  }, { shirt: 0x2b3a55, pants: 0x1f2a44, skin: 0x8a5a3a, hair: 0x111111, hat: 'cap', hatColor: 0x1f2a44 });
+  }, {
+    shirt: 0x7ea3d8,
+    pants: 0x1f2a44,
+    skin: 0x8a5a3a,
+    hair: 0x111111,
+    hat: 'cap',
+    hatColor: 0x1f2a44,
+    uniform: { belt: 0x15171c, tie: 0x1f2a44, badge: true, radio: true, epaulettes: true },
+  });
+  const at = (p: { x: number; z: number }, wait: number, pose: RouteStop['pose'], face?: { x: number; z: number }): RouteStop => ({ x: p.x, z: p.z, wait, pose, face });
+  guard.route = [
+    at(post, 8, 'look', campusPt(5.2, 0)),
+    at(door, 0.6, 'stand', seat),
+    at(seat, 11, 'sit', deskLook),
+    at(door, 0.6, 'stand', post),
+    at(campusPt(13, 6.6), 6, 'look', campusPt(13, 0)),
+    at(campusPt(24, 6.6), 5, 'look', campusPt(24, 0)),
+    at(campusPt(13, 6.6), 0.5, 'stand'),
+  ];
+  guard.ri = 0;
+  guard.rwait = 6;
+  guard.rmoving = false;
 
   const student = eduPt(3.6, EDU_ROAD_LENGTH + 12);
   friendly(student, eduPt(1.4, EDU_ROAD_LENGTH + 4), {
@@ -251,6 +302,77 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     void gz;
   }
 
+  const turnTo = (n: Npc, target: number, rate: number, dt: number) => {
+    let d = target - n.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    n.yaw += d * Math.min(1, dt * rate);
+    n.person.group.rotation.y = n.yaw;
+  };
+  /** Scripted patrol: walk between stops, pause to look around or sit, and stop to greet you when you come close. */
+  function patrol(n: Npc, dt: number, t: number, px: number, pz: number): void {
+    const g = n.person.group;
+    const route = n.route!;
+    const stop = route[n.ri!];
+    const pos = n.home!;
+    const dxp = px - pos.x;
+    const dzp = pz - pos.z;
+    const nearPlayer = Math.hypot(dxp, dzp) < 5.5;
+    let walking = false;
+    let sitting = false;
+    let greeting = false;
+    if (nearPlayer) {
+      // greet: face the player and wave (the patrol resumes when they leave)
+      turnTo(n, Math.atan2(-dxp, -dzp), 5, dt);
+      greeting = true;
+      sitting = !n.rmoving && stop.pose === 'sit';
+    } else if (n.rmoving) {
+      const dx = stop.x - pos.x;
+      const dz = stop.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.12) {
+        n.rmoving = false;
+        n.rwait = stop.wait;
+      } else {
+        const step = Math.min(dist, 1.35 * dt);
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+        turnTo(n, Math.atan2(-dx, -dz), 8, dt);
+        walking = true;
+      }
+    } else {
+      n.rwait = (n.rwait ?? 0) - dt;
+      sitting = stop.pose === 'sit';
+      const face = stop.face ?? { x: pos.x + Math.sin(n.yaw) * -1, z: pos.z - Math.cos(n.yaw) };
+      const base = Math.atan2(-(face.x - pos.x), -(face.z - pos.z));
+      // 'look' sweeps the head and shoulders around the post
+      turnTo(n, stop.pose === 'look' ? base + Math.sin(t * 0.7 + n.phase) * 1.0 : base, 4, dt);
+      if (n.rwait <= 0) {
+        n.ri = (n.ri! + 1) % route.length;
+        n.rmoving = true;
+      }
+    }
+    g.position.set(pos.x, sitting ? -0.3 : 0, pos.z);
+    if (walking) g.position.y += Math.abs(Math.sin(t * 6.2 + n.phase)) * 0.03;
+    const swing = walking ? Math.sin(t * 6.2 + n.phase) * 0.55 : 0;
+    n.person.legL.rotation.x = sitting ? 1.5 : swing;
+    n.person.legR.rotation.x = sitting ? 1.5 : -swing;
+    n.person.armL.rotation.x = sitting ? 0.9 : -swing * 0.8;
+    if (greeting) {
+      n.person.armR.rotation.x = -2.5;
+      n.person.armR.rotation.z = Math.sin(t * 7 + n.phase) * 0.5;
+    } else {
+      n.person.armR.rotation.x = sitting ? 0.9 : swing * 0.8;
+      n.person.armR.rotation.z = 0;
+    }
+    // keep the collision box and the card anchor on him
+    if (n.box) {
+      n.box.minX = pos.x - 0.35;
+      n.box.maxX = pos.x + 0.35;
+      n.box.minZ = pos.z - 0.35;
+      n.box.maxZ = pos.z + 0.35;
+    }
+  }
+
   // ---- Per-frame ----
   const tmp = new THREE.Vector3();
   function update(dt: number, px: number, pz: number, night: number): void {
@@ -274,7 +396,7 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
           dir *= n.dir;
         }
         const p = n.path.at(s);
-        g.position.set(p.x, 0, p.z);
+        g.position.set(p.x, bridgeHeight(p.x, p.z), p.z);
         const hx = p.hx * (n.path.closed ? n.dir : dir);
         const hz = p.hz * (n.path.closed ? n.dir : dir);
         const target = yawFor(hx, hz);
@@ -287,7 +409,9 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
         n.person.legR.rotation.x = -swing;
         n.person.armL.rotation.x = -swing * 0.8;
         n.person.armR.rotation.x = swing * 0.8;
-        g.position.y = Math.abs(Math.sin(t * 6.2 + n.phase)) * (hold ? 0 : 0.03);
+        g.position.y += Math.abs(Math.sin(t * 6.2 + n.phase)) * (hold ? 0 : 0.03);
+      } else if (n.route) {
+        patrol(n, dt, t, px, pz);
       } else if (n.home) {
         // friendly local: face the player when near, wave hello
         const dx = px - n.home.x;

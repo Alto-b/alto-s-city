@@ -2,9 +2,32 @@ import * as THREE from 'three';
 import type { Item } from '../content';
 import { CAMPUS_DEPTH, CAMPUS_HALF_W, CAMPUS_ROAD_HALF, CAMPUS_X0, campusSignTexture, createBuilding, logoTexture, type Box, type BuiltBuilding, type Spec, type WindowInstance } from './buildings';
 import { canvas, cyl, FONT, glow, lit, sphere, tex, unitBox, unitPlane } from './ctx';
+import { ROADS } from './layout';
 import { mulberry32 } from './rng';
 
 const MINT = 0x3ad6c0;
+
+// Footbridge over the reflecting pool: deck top 0.61 m between u = 49.7 and 60.3, with 2.5 m ramps at both ends.
+const DECK_TOP = 0.61;
+const DECK_U0 = 49.7;
+const DECK_U1 = 60.3;
+const RAMP = 2.5;
+
+/** Walkable surface height at a world position (non-zero only on the campus footbridge and its ramps). */
+export function bridgeHeight(x: number, z: number): number {
+  const r = ROADS.campus;
+  const c = Math.cos(r.theta);
+  const sn = Math.sin(r.theta);
+  const lx = (x - r.ox) * c - (z - r.oz) * sn;
+  const lz = (x - r.ox) * sn + (z - r.oz) * c;
+  const u = lx - CAMPUS_X0;
+  const v = lz + 30; // the compound axis is at local z = -(item.at) = -30
+  if (Math.abs(v) > 2) return 0;
+  if (u >= DECK_U0 && u <= DECK_U1) return DECK_TOP;
+  if (u > DECK_U0 - RAMP && u < DECK_U0) return (DECK_TOP * (u - (DECK_U0 - RAMP))) / RAMP;
+  if (u > DECK_U1 && u < DECK_U1 + RAMP) return (DECK_TOP * (DECK_U1 + RAMP - u)) / RAMP;
+  return 0;
+}
 
 /** Rounded top-down helper: plane lying on the ground. */
 function flatPlane(root: THREE.Object3D, mat: THREE.Material, x: number, z: number, sx: number, sz: number, y: number): void {
@@ -100,8 +123,97 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
   gateSignBack.rotation.y = Math.PI / 2;
   gateSignBack.position.x = X(1.8);
   root.add(gateSignBack);
-  put(unitBox, new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.45 }), [3.2, 2.8, 3.2], 4, 1.5, 10.8); // guard booth
-  put(unitBox, mintGlow, [3.5, 0.25, 3.5], 4, 3.05, 10.8);
+  // Security cabin: a raised plinth, solid lower walls, glazed upper walls, an open doorway facing the avenue, an
+  // overhanging roof with a mint edge, a desk, monitor and chair inside, plus a CCTV pole and a boom barrier.
+  {
+    const BU = 4;
+    const BV = 10.8;
+    const hw = 1.6;
+    const bodyMat = lit(0x2f3340, 0.5);
+    const paneMat = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.3, depthWrite: false });
+    put(unitBox, lit(0x6f6a62, 0.5), [3.7, 0.1, 3.7], BU, 0.05, BV); // plinth
+    put(unitBox, lit(0x3a3f4d, 0.4), [3.1, 0.04, 3.1], BU, 0.12, BV); // floor
+    // lower walls (front has the doorway, 1.0 m wide at u = 4)
+    const lowH = 1.0;
+    const wallY = 0.1 + lowH / 2;
+    // (walls run between the corner posts, so no faces overlap or share a plane)
+    put(unitBox, bodyMat, [1.03, lowH, 0.16], BU - 1.015, wallY, BV - hw); // front wall left of the door
+    put(unitBox, bodyMat, [1.03, lowH, 0.16], BU + 1.015, wallY, BV - hw); // front wall right of the door
+    put(unitBox, bodyMat, [3.06, lowH, 0.16], BU, wallY, BV + hw); // back
+    put(unitBox, bodyMat, [0.16, lowH, 3.06], BU - hw, wallY, BV); // sides
+    put(unitBox, bodyMat, [0.16, lowH, 3.06], BU + hw, wallY, BV);
+    // glass above the lower walls, and a lintel over the door
+    const glassH = 1.5;
+    const glassY = 0.1 + lowH + glassH / 2;
+    // glass on the back and sides only: the front is solid wall + the doorway, so the door stays clear
+    for (const [w, d, du, dv] of [[3.0, 0.04, 0, hw], [0.04, 3.0, -hw, 0], [0.04, 3.0, hw, 0]] as [number, number, number, number][]) put(unitBox, paneMat, [w, glassH, d], BU + du, glassY, BV + dv);
+    for (const sx of [-1, 1]) put(unitBox, paneMat, [1.03, glassH, 0.04], BU + sx * 1.015, glassY, BV - hw); // front windows beside the door
+    put(unitBox, bodyMat, [0.97, 0.5, 0.16], BU, 2.35, BV - hw); // lintel over the doorway (opening: floor to 2.1)
+    // an open door leaf swung outward, with a glass window and a handle
+    const leaf = put(unitBox, bodyMat, [0.05, 2.05, 0.9], BU + 0.5, 1.12, BV - hw - 0.5);
+    void leaf;
+    put(unitBox, paneMat, [0.09, 0.8, 0.5], BU + 0.5, 1.6, BV - hw - 0.5);
+    put(unitBox, lit(0xb9bcc6, 0.6), [0.04, 0.04, 0.16], BU + 0.45, 1.05, BV - hw - 0.85);
+    // corner posts + a mid mullion on each glazed side
+    for (const [du, dv] of [[-hw, -hw], [hw, -hw], [-hw, hw], [hw, hw]]) put(unitBox, bodyMat, [0.14, 2.5, 0.14], BU + du, 1.35, BV + dv);
+    // roof: slab with overhang, mint edge strip, AC unit and a vent
+    put(unitBox, bodyMat, [3.9, 0.18, 3.9], BU, 2.7, BV);
+    for (const sgn of [-1, 1]) {
+      put(unitBox, mintGlow, [3.96, 0.05, 0.08], BU, 2.585, BV + sgn * 1.93); // mint edge ring hangs under the slab rim
+      put(unitBox, mintGlow, [0.08, 0.05, 3.8], BU + sgn * 1.93, 2.585, BV);
+    }
+    put(unitBox, lit(0xb9bcc6, 0.55), [0.9, 0.35, 0.6], BU + 0.8, 3.0, BV + 0.4);
+    put(unitBox, dark, [0.4, 0.2, 0.4], BU - 0.9, 2.9, BV - 0.5);
+    // SECURITY sign on the roof fascia
+    const [sc, sg] = canvas(512, 96);
+    sg.fillStyle = '#0b0e1a';
+    sg.beginPath();
+    sg.roundRect(4, 4, 504, 88, 16);
+    sg.fill();
+    sg.strokeStyle = '#3ad6c0';
+    sg.lineWidth = 6;
+    sg.stroke();
+    sg.fillStyle = '#e8fffb';
+    sg.font = `800 52px ${FONT}`;
+    sg.textAlign = 'center';
+    sg.textBaseline = 'middle';
+    sg.fillText('SECURITY', 256, 52);
+    const secSign = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(sc), transparent: true }));
+    secSign.scale.set(1.9, 0.36, 1);
+    secSign.rotation.y = Math.PI;
+    secSign.position.set(X(BU), 2.7, Z(BV - hw - 0.4));
+    root.add(secSign);
+    // interior: desk, monitor, keyboard, chair, lamp strip, clipboard rack
+    put(unitBox, wood, [2.2, 0.06, 0.8], BU, 0.85, BV + 1.05);
+    put(unitBox, dark, [2.2, 0.7, 0.1], BU, 0.5, BV + 0.7);
+    put(unitBox, dark, [0.1, 0.7, 0.7], BU - 1.05, 0.5, BV + 1.05);
+    put(unitBox, dark, [0.1, 0.7, 0.7], BU + 1.05, 0.5, BV + 1.05);
+    put(unitBox, dark, [0.62, 0.4, 0.05], BU - 0.4, 1.2, BV + 1.25);
+    put(unitBox, glow(0x7fe0ff), [0.56, 0.34, 0.02], BU - 0.4, 1.2, BV + 1.22);
+    put(unitBox, dark, [0.4, 0.02, 0.14], BU - 0.4, 0.89, BV + 0.95);
+    put(unitBox, lit(0x2a8f86, 0.5), [0.5, 0.08, 0.5], BU + 0.2, 0.5, BV + 0.2); // chair seat
+    put(unitBox, lit(0x2a8f86, 0.5), [0.5, 0.5, 0.06], BU + 0.2, 0.8, BV - 0.05); // chair back (door side)
+    put(unitBox, dark, [0.06, 0.4, 0.06], BU + 0.2, 0.28, BV + 0.2);
+    put(unitBox, warm, [2.4, 0.05, 0.25], BU, 2.5, BV);
+    put(unitBox, lit(0xc0392b, 0.5), [0.35, 0.02, 0.28], BU + 0.6, 0.9, BV + 1.1); // logbook
+    // CCTV pole and a boom barrier at the gate (arm raised)
+    put(unitBox, dark, [0.08, 3.4, 0.08], 6.8, 1.7, BV - 1.4);
+    put(unitBox, dark, [0.34, 0.2, 0.2], 6.8, 3.4, BV - 1.4).rotation.y = 0.5;
+    put(unitBox, glow(0xff4d4d), [0.05, 0.05, 0.05], 6.8, 3.34, BV - 1.55);
+    put(unitBox, lit(0xc9a227, 0.5), [0.4, 1.0, 0.4], 2.2, 0.5, 4.5);
+    // the arm pivots at the top of the post (y = 1.0, v = 4.5) and stands raised, leaning over the road edge
+    const ang = 1.35;
+    const dy = Math.sin(ang);
+    const dvv = -Math.cos(ang);
+    const arm = put(unitBox, lit(0xeeeeee, 0.6), [0.1, 0.1, 3.8], 2.2, 1.0 + 1.9 * dy, 4.5 + 1.9 * dvv);
+    arm.rotation.x = ang; // +x tilts the box's long axis toward (up, -v), matching where it is placed
+    for (const k of [-1.2, 0, 1.2]) {
+      const st = put(unitBox, lit(0xc0392b, 0.6), [0.11, 0.11, 0.5], 2.2, 1.0 + (1.9 + k) * dy, 4.5 + (1.9 + k) * dvv);
+      st.rotation.x = ang;
+    }
+    put(unitBox, dark, [0.18, 0.18, 0.18], 2.2, 1.02, 4.5); // pivot housing
+    for (const dv of [-3.9, 3.9]) put(unitBox, lit(0xc9a227, 0.5), [0.25, 0.7, 0.25], 2.2, 0.35, dv); // bollards
+  }
   solid(4, 10.8, 1.7, 1.7);
 
   // ---- Perimeter wall with mint cap ----
@@ -118,6 +230,15 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
   for (const s of [-1, 1]) put(unitBox, mintGlow, [0.12, 0.06, 38.4], 55 + s * 3.7, 0.42, 0); // LED strips on the rim
   for (let i = 0; i < 8; i++) for (const s of [-1, 1]) put(sphere, glow(0x7fe0ff), [0.1, 0.05, 0.1], 55 + s * 1.4, 0.38, -16.8 + i * 4.8); // light dots in the water
   put(unitBox, wood, [10.6, 0.22, 4], 55, 0.5, 0); // footbridge deck
+  for (const dir of [1, -1]) {
+    // ramps down to the lawn at both ends
+    const tri = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(RAMP, 0), new THREE.Vector2(dir > 0 ? RAMP : 0, DECK_TOP)]);
+    const geo = new THREE.ExtrudeGeometry(tri, { depth: 4, bevelEnabled: false });
+    geo.translate(0, 0, -2);
+    const ramp = new THREE.Mesh(geo, wood);
+    ramp.position.set(X(dir > 0 ? DECK_U0 - RAMP : DECK_U1), 0, Z(0));
+    root.add(ramp);
+  }
   for (const s of [-1, 1]) {
     put(unitBox, dark, [10.6, 0.7, 0.1], 55, 0.95, s * 1.9);
     put(unitBox, mintGlow, [10.6, 0.05, 0.12], 55, 1.32, s * 1.9);

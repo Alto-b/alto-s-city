@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { content } from '../content';
-import { buildCampus } from './campus';
+import { bridgeHeight, buildCampus } from './campus';
 import { buildBuilding, buildCollege, makeWindows, type Box, type BuiltBuilding, type WindowInstance } from './buildings';
 import { buildHome } from './home';
 import { boxToWorld, frameMatrix, LOOP_HALF, loopProgress, ROADS } from './layout';
@@ -126,7 +126,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       // Dev-only debug overrides (overhead camera, fog off) used for layout screenshots.
       const dbg = import.meta.env.DEV ? (globalThis as unknown as { __eyeY?: number; __fogOff?: boolean }) : null;
       if (dbg) scene.fog = dbg.__fogOff ? null : sky.fog;
-      camera.position.set(x, dbg?.__eyeY ?? EYE_HEIGHT + bob, z);
+      camera.position.set(x, dbg?.__eyeY ?? EYE_HEIGHT + bob + bridgeHeight(x, z), z);
       camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
       const s = sky.update(t, camera.position);
       windows.material.color.setScalar(0.3 + 0.7 * s.night);
