@@ -213,7 +213,8 @@
       "height": 17,
       "width": 16,
       "depth": 16,
-      "road": "north"
+      "road": "north",
+      "theme": "studio"
     },
     {
       "id": "skills",

@@ -228,7 +228,59 @@ function gostopsTexture(kind: 'panel' | 'wordmark' | 'hand'): THREE.CanvasTextur
 }
 
 /** Roof sign for an IT-services firm: dark panel, bold name, tracked descriptor. */
-function officeSignTexture(name: string, descriptor: string): THREE.CanvasTexture {
+/** A lit display cabinet holding a phone mockup of one app. */
+function appCabinetTexture(title: string, i: number): THREE.CanvasTexture {
+  const pal = [['#ff9a3d', '#e8435a'], ['#3ad6c0', '#2d6fd6'], ['#b57bff', '#ff6fa8'], ['#5ee08a', '#2cc4d9']][i % 4];
+  const c = document.createElement('canvas');
+  c.width = 288;
+  c.height = 352;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#10131c';
+  g.fillRect(0, 0, 288, 352);
+  g.strokeStyle = '#ffb347';
+  g.lineWidth = 6;
+  g.strokeRect(3, 3, 282, 346);
+  // phone body + screen
+  g.fillStyle = '#05060a';
+  g.beginPath();
+  g.roundRect(64, 22, 160, 308, 22);
+  g.fill();
+  const grad = g.createLinearGradient(0, 36, 0, 316);
+  grad.addColorStop(0, pal[0]);
+  grad.addColorStop(1, pal[1]);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.roundRect(72, 34, 144, 284, 14);
+  g.fill();
+  g.fillStyle = '#05060a';
+  g.beginPath();
+  g.roundRect(120, 38, 48, 10, 5);
+  g.fill();
+  // UI blocks
+  g.fillStyle = 'rgba(255,255,255,0.88)';
+  g.beginPath();
+  g.arc(144, 104, 26, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  for (let r = 0; r < 3; r++) {
+    g.beginPath();
+    g.roundRect(86, 232 + r * 24, 116, 16, 8);
+    g.fill();
+  }
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let size = 28;
+  g.font = `800 ${size}px ${FONT}`;
+  while (g.measureText(title).width > 132 && size > 14) {
+    size -= 2;
+    g.font = `800 ${size}px ${FONT}`;
+  }
+  g.fillText(title, 144, 176);
+  return new THREE.CanvasTexture(c);
+}
+
+function officeSignTexture(name: string, descriptor: string, accent = '#3ad6c0'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 256;
@@ -238,7 +290,7 @@ function officeSignTexture(name: string, descriptor: string): THREE.CanvasTextur
   g.roundRect(6, 6, 1012, 244, 30);
   g.fill();
   g.lineWidth = 7;
-  g.strokeStyle = '#3ad6c0';
+  g.strokeStyle = accent;
   g.stroke();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -250,7 +302,7 @@ function officeSignTexture(name: string, descriptor: string): THREE.CanvasTextur
     g.font = `800 ${size}px ${FONT}`;
   }
   g.fillText(name, 512, 100);
-  g.fillStyle = '#3ad6c0';
+  g.fillStyle = accent;
   g.font = `600 52px ${FONT}`;
   g.fillText(descriptor.split('').join(' '), 512, 190);
   const t = new THREE.CanvasTexture(c);
@@ -278,7 +330,7 @@ export interface Spec {
   roofSign?: THREE.Material;
   emblem?: THREE.Material;
   /** Optional brand theme: coloured fins, top band and awning stripes. */
-  theme?: 'gostops' | 'office';
+  theme?: 'gostops' | 'office' | 'studio';
   emblemSize?: number;
   roofSignW?: number;
 }
@@ -287,7 +339,7 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   const { item, windows, rnd, W, D, H } = spec;
   const group = new THREE.Group();
   // Office towers get near-continuous glass ribbons floor by floor; other buildings get a punched-window grid.
-  const office = spec.theme === 'office';
+  const office = spec.theme === 'office' || spec.theme === 'studio';
   const colStep = office ? 2.2 : 2.4;
   const rowStep = office ? 3.0 : 2.8;
   const rowStart = office ? 5.0 : 7.6;
@@ -328,7 +380,7 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
 
   // Door, awning and sign on the front (+z in local space) face.
   const door = new THREE.Mesh(unitBox, accentMat);
-  door.scale.set(spec.doorW ?? 1.8, spec.theme === 'office' ? 3.2 : 2.8, 0.2);
+  door.scale.set(spec.doorW ?? 1.8, office ? 3.2 : 2.8, 0.2);
   door.position.set(0, 1.4, D / 2 + 0.12); // front face stands clear of the plinth (D/2 + 0.15), so they don't z-fight
   group.add(door);
   const awning = new THREE.Mesh(unitBox, trim);
@@ -413,6 +465,77 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
     group.add(beacon);
   }
 
+  if (spec.theme === 'studio') {
+    const amber = 0xffb347;
+    const glowAmber = new THREE.MeshLambertMaterial({ color: amber, emissive: amber, emissiveIntensity: 0.9 });
+    const slab = new THREE.MeshLambertMaterial({ color: 0xd9d4cc, emissive: 0xd9d4cc, emissiveIntensity: 0.22 });
+    for (let y = rowStart - rowStep / 2 + rowStep; y < H - 0.5; y += rowStep) {
+      const f = new THREE.Mesh(unitBox, slab);
+      f.scale.set(W + 0.1, 0.24, 0.2);
+      f.position.set(0, y, D / 2 + 0.06);
+      group.add(f);
+    }
+    // showroom: lit display cabinets with the four apps on the ground floor, either side of the door
+    const apps = (item.sections ?? []).slice(0, 4);
+    const cabX = [-6.1, -3.4, 3.4, 6.1];
+    apps.forEach((sec, i) => {
+      const cab = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: appCabinetTexture(sec.title, i) }));
+      cab.scale.set(1.8, 2.2, 1);
+      cab.position.set(cabX[i], 2.15, D / 2 + 0.2);
+      group.add(cab);
+    });
+    const edge = new THREE.Mesh(unitBox, glowAmber);
+    edge.scale.set(Math.min(W * 0.7, 14), 0.12, 0.12);
+    edge.position.set(0, 3.28, D / 2 + 1.62);
+    group.add(edge);
+    // timber battens screening the right half of the upper floors
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0xc79663, emissive: 0xc79663, emissiveIntensity: 0.3 });
+    const bx: number[] = [];
+    for (let x = 0.6; x < W / 2 - 0.9; x += 0.55) bx.push(x);
+    const battens = new THREE.InstancedMesh(unitBox, woodMat, bx.length);
+    const bm = new THREE.Matrix4();
+    const bh = H - 5.4;
+    bx.forEach((x, i) => battens.setMatrixAt(i, bm.compose(new THREE.Vector3(x, 4.5 + bh / 2, D / 2 + 0.17), new THREE.Quaternion(), new THREE.Vector3(0.18, bh, 0.22))));
+    group.add(battens);
+    // rooftop terrace: glass parapet, planters with shrubs, string lights
+    const glassRail = new THREE.Mesh(unitBox, new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.35, depthWrite: false }));
+    glassRail.scale.set(W - 0.4, 0.9, 0.08);
+    glassRail.position.set(0, H + 0.45, D / 2 - 0.2);
+    group.add(glassRail);
+    const capRail = new THREE.Mesh(unitBox, glowAmber);
+    capRail.scale.set(W - 0.3, 0.07, 0.14);
+    capRail.position.set(0, H + 0.93, D / 2 - 0.2);
+    group.add(capRail);
+    const planter = lam(new THREE.Color(0x6b4a34));
+    const leaf = new THREE.MeshLambertMaterial({ color: 0x3b8a52 });
+    for (const px of [-5.6, -2.8, 2.8, 5.6]) {
+      const pot = new THREE.Mesh(unitBox, planter);
+      pot.scale.set(1.8, 0.6, 0.9);
+      pot.position.set(px, H + 0.3, D / 2 - 1.2);
+      group.add(pot);
+      for (let k = 0; k < 3; k++) {
+        const bush = new THREE.Mesh(sphere, leaf);
+        bush.scale.set(0.55, 0.5, 0.55);
+        bush.position.set(px + (k - 1) * 0.6, H + 0.85, D / 2 - 1.2);
+        group.add(bush);
+      }
+    }
+    const bulb = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      const b = new THREE.Mesh(sphere, bulb);
+      b.scale.set(0.09, 0.09, 0.09);
+      b.position.set(-W / 2 + 1 + t * (W - 2), H + 2.3 - Math.sin(t * Math.PI) * 0.5, D / 2 - 2.4);
+      group.add(b);
+    }
+    for (const px of [-W / 2 + 1, W / 2 - 1]) {
+      const post = new THREE.Mesh(unitCyl, trim);
+      post.scale.set(0.08, 2.3, 0.08);
+      post.position.set(px, H + 1.15, D / 2 - 2.4);
+      group.add(post);
+    }
+  }
+
   if (spec.strips) {
     for (const sx of [-1, 1]) {
       const strip = new THREE.Mesh(unitBox, accentMat);
@@ -424,7 +547,7 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   if (spec.roofSign) {
     const roofSign = new THREE.Mesh(unitPlane, spec.roofSign);
     roofSign.scale.set(spec.roofSignW ?? 20, (spec.roofSignW ?? 20) / 4, 1);
-    roofSign.position.set(0, H + (spec.theme === 'office' ? 4.2 : 3.2), D / 2 - 1);
+    roofSign.position.set(0, H + (office ? 4.2 : 3.2), D / 2 - 1);
     group.add(roofSign);
   }
   if (spec.emblem) {
@@ -503,6 +626,14 @@ export function buildBuilding(item: Item, index: number, windows: WindowInstance
           sign: null, // the title lives on the roof only
           roofSign: new THREE.MeshBasicMaterial({ map: officeSignTexture(item.title.split(' ')[0].toUpperCase(), (item.title.split(' ').slice(1).join(' ') || '').toUpperCase()), transparent: true }),
           roofSignW: 12,
+        }
+      : {}),
+    ...(item.theme === 'studio'
+      ? {
+          theme: 'studio' as const,
+          sign: null,
+          roofSign: new THREE.MeshBasicMaterial({ map: officeSignTexture("THINGS I'VE BUILT", 'APPS & PLATFORMS', '#ffb347'), transparent: true }),
+          roofSignW: 13,
         }
       : {}),
     ...(themed
