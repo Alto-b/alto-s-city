@@ -20,7 +20,7 @@ const ANCHORS: Record<string, { x: number; z: number }> = {
   projects: { x: -13, z: -(LOOP_HALF + 27) },
   codefascia: { x: 0, z: Z0 + 9 },
   skills: { x: 14, z: -(LOOP_HALF + 27) },
-  passions: { x: LOOP_HALF + 32, z: -(LOOP_HALF + 20) },
+  home: { x: LOOP_HALF + 32, z: -(LOOP_HALF + 20) },
 };
 
 export interface MinimapDeps {

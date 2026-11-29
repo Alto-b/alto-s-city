@@ -31,8 +31,8 @@
       "p": 0.681
     },
     {
-      "id": "passions",
-      "label": "Passions",
+      "id": "home",
+      "label": "Home",
       "p": 0.875
     }
   ],
@@ -238,11 +238,11 @@
     },
     {
       "id": "home",
-      "district": "passions",
+      "district": "home",
       "side": "left",
       "at": 32,
       "style": "home",
-      "kicker": "Passions",
+      "kicker": "Home",
       "title": "Home",
       "body": [
         "Gamer, biker and car enthusiast. Step inside and look around: the garage, a gamer den, living room, kitchen and bedroom."
