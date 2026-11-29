@@ -228,6 +228,55 @@ function gostopsTexture(kind: 'panel' | 'wordmark' | 'hand'): THREE.CanvasTextur
 }
 
 /** Roof sign for an IT-services firm: dark panel, bold name, tracked descriptor. */
+/** One seamless strip of big skill chips for the LED ticker; `repeat.x` is set by the caller to the visible fraction. */
+function skillStrip(label: string, chips: [string, string, string][]): THREE.CanvasTexture {
+  const H = 128;
+  const probe = document.createElement('canvas').getContext('2d')!;
+  probe.font = `800 58px ${FONT}`;
+  const pad = 36;
+  const gap = 22;
+  const widths = chips.map(([t]) => probe.measureText(t).width + pad * 2);
+  probe.font = `700 40px ${FONT}`;
+  const labelW = probe.measureText(label).width + 60;
+  const W = Math.ceil(labelW + gap + widths.reduce((a, b) => a + b + gap, 0) + 30);
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#060d14';
+  g.fillRect(0, 0, W, H);
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  let x = 0;
+  g.fillStyle = '#5fe0f0';
+  g.font = `700 40px ${FONT}`;
+  g.fillText(label + '  \u25B8', x + labelW / 2, H / 2 + 2);
+  x += labelW + gap;
+  chips.forEach(([text, bg, fg], i) => {
+    g.fillStyle = bg;
+    g.beginPath();
+    g.roundRect(x, 14, widths[i], H - 28, 18);
+    g.fill();
+    g.fillStyle = fg;
+    g.font = `800 58px ${FONT}`;
+    g.fillText(text, x + widths[i] / 2, H / 2 + 3);
+    x += widths[i] + gap;
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+const SKILL_ROWS: { label: string; chips: [string, string, string][] }[] = [
+  { label: 'MOBILE', chips: [['FLUTTER', '#02569b', '#fff'], ['DART', '#0175c2', '#fff'], ['ANDROID', '#3ddc84', '#06260f'], ['iOS', '#6b7280', '#fff'], ['XCODE', '#147efb', '#fff']] },
+  { label: 'STATE & ARCHITECTURE', chips: [['GETX', '#8a2be2', '#fff'], ['BLOC', '#3b82f6', '#fff'], ['PROVIDER', '#4a86e8', '#fff'], ['CLEAN ARCHITECTURE', '#2f3542', '#fff'], ['DDD', '#4b5363', '#fff'], ['SOLID', '#6cb33f', '#fff']] },
+  { label: 'BACKEND & DATA', chips: [['FIREBASE', '#ffca28', '#2a1f00'], ['REST API', '#e5e7eb', '#111'], ['FASTAPI', '#009688', '#fff'], ['HIVE', '#f5c242', '#2a1f00'], ['SQLITE', '#0b6a9b', '#fff'], ['MYSQL', '#00758f', '#fff'], ['AWS', '#ff9900', '#1b1100']] },
+  { label: 'WORKFLOW', chips: [['GITHUB', '#24292f', '#fff'], ['BITBUCKET', '#0052cc', '#fff'], ['JIRA', '#2684ff', '#fff'], ['VS CODE', '#007acc', '#fff'], ['VISUAL STUDIO', '#5c2d91', '#fff']] },
+  { label: 'DESIGN & AI', chips: [['FIGMA', '#f24e1e', '#fff'], ['CANVA', '#00c4cc', '#04282b'], ['DRIBBBLE', '#ea4c89', '#fff'], ['CHATGPT', '#10a37f', '#fff'], ['GEMINI', '#8e75f0', '#fff']] },
+];
+
 /** A lit display cabinet holding a phone mockup of one app. */
 function appCabinetTexture(title: string, i: number): THREE.CanvasTexture {
   const pal = [['#ff9a3d', '#e8435a'], ['#3ad6c0', '#2d6fd6'], ['#b57bff', '#ff6fa8'], ['#5ee08a', '#2cc4d9']][i % 4];
@@ -330,7 +379,7 @@ export interface Spec {
   roofSign?: THREE.Material;
   emblem?: THREE.Material;
   /** Optional brand theme: coloured fins, top band and awning stripes. */
-  theme?: 'gostops' | 'office' | 'studio';
+  theme?: 'gostops' | 'office' | 'studio' | 'lab';
   emblemSize?: number;
   roofSignW?: number;
 }
@@ -339,7 +388,7 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   const { item, windows, rnd, W, D, H } = spec;
   const group = new THREE.Group();
   // Office towers get near-continuous glass ribbons floor by floor; other buildings get a punched-window grid.
-  const office = spec.theme === 'office' || spec.theme === 'studio';
+  const office = spec.theme === 'office' || spec.theme === 'studio' || spec.theme === 'lab';
   const colStep = office ? 2.2 : 2.4;
   const rowStep = office ? 3.0 : 2.8;
   const rowStart = office ? 5.0 : 7.6;
@@ -351,6 +400,7 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
   const top = lam(base.clone().offsetHSL(0, -0.05, -0.02));
   const trim = lam(base.clone().offsetHSL(0, -0.1, -0.18));
   const accentMat = new THREE.MeshBasicMaterial({ color: ACCENT });
+  const dark2 = new THREE.MeshLambertMaterial({ color: 0x23262d });
 
   const body = new THREE.Mesh(unitBox, wall);
   body.scale.set(W, H, D);
@@ -462,6 +512,79 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
     const beacon = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: 0xff4d4d }));
     beacon.scale.set(0.22, 0.22, 0.22);
     beacon.position.set(-W * 0.3, H + 7.4, D * 0.1);
+    group.add(beacon);
+  }
+
+  if (spec.theme === 'lab') {
+    const cyan = 0x5fe0f0;
+    const glowCyan = new THREE.MeshLambertMaterial({ color: cyan, emissive: cyan, emissiveIntensity: 0.95 });
+    const slab = new THREE.MeshLambertMaterial({ color: 0xcfd6dc, emissive: 0xcfd6dc, emissiveIntensity: 0.25 });
+    for (let y = rowStart - rowStep / 2 + rowStep; y < H - 0.5; y += rowStep) {
+      const f = new THREE.Mesh(unitBox, slab);
+      f.scale.set(W + 0.1, 0.24, 0.2);
+      f.position.set(0, y, D / 2 + 0.06);
+      group.add(f);
+    }
+    // LED ticker wall across the middle floors: rows of big skill chips scrolling like a market board
+    const wallW = Math.min(W - 3, 10);
+    const rowH = 1.25;
+    const wallH = rowH * SKILL_ROWS.length + 0.3;
+    const wallY = 10.2;
+    const back = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ color: 0x03080d }));
+    back.scale.set(wallW, wallH, 1);
+    back.position.set(0, wallY, D / 2 + 0.15);
+    group.add(back);
+    const rows = SKILL_ROWS.map((row, i) => {
+      const tex = skillStrip(row.label, row.chips);
+      const visible = Math.min(1, (128 * (wallW / rowH)) / tex.image.width);
+      tex.repeat.x = visible;
+      const m = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex }));
+      m.scale.set(wallW - 0.1, rowH - 0.1, 1);
+      m.position.set(0, wallY + wallH / 2 - 0.15 - rowH * (i + 0.5), D / 2 + 0.17);
+      group.add(m);
+      return { tex, speed: (i % 2 ? -1 : 1) * (150 + i * 35) };
+    });
+    back.onBeforeRender = () => {
+      const t = performance.now() / 1000;
+      for (const r of rows) r.tex.offset.x = (((t * r.speed) / r.tex.image.width) % 1 + 1) % 1;
+    };
+    for (const [w, h, x, y] of [[wallW + 0.5, 0.14, 0, wallY + wallH / 2 + 0.07], [wallW + 0.5, 0.14, 0, wallY - wallH / 2 - 0.07], [0.14, wallH + 0.28, -wallW / 2 - 0.07, wallY], [0.14, wallH + 0.28, wallW / 2 + 0.07, wallY]] as [number, number, number, number][]) {
+      const e = new THREE.Mesh(unitBox, glowCyan);
+      e.scale.set(w, h, 0.16);
+      e.position.set(x, y, D / 2 + 0.14);
+      group.add(e);
+    }
+    // glass lobby with a cyan-edged canopy
+    const lobby = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ color: 0x2a5a7a, transparent: true, opacity: 0.55 }));
+    lobby.scale.set(W - 1.2, 3.4, 1);
+    lobby.position.set(0, 2.2, D / 2 + 0.07);
+    group.add(lobby);
+    const edge = new THREE.Mesh(unitBox, glowCyan);
+    edge.scale.set(Math.min(W * 0.7, 14), 0.12, 0.12);
+    edge.position.set(0, 3.28, D / 2 + 1.62);
+    group.add(edge);
+    // roof crown, a stack of rooftop units and a mast with a beacon
+    const crown = new THREE.Mesh(unitBox, glowCyan);
+    crown.scale.set(W + 0.3, 0.3, D + 0.3);
+    crown.position.set(0, H + 0.15, 0);
+    group.add(crown);
+    for (const [ux, uz] of [[-W * 0.28, -D * 0.2], [W * 0.05, -D * 0.25]] as [number, number][]) {
+      const u = new THREE.Mesh(unitBox, trim);
+      u.scale.set(2.4, 1.1, 1.8);
+      u.position.set(ux, H + 0.85, uz);
+      group.add(u);
+      const fan = new THREE.Mesh(unitCyl, dark2);
+      fan.scale.set(0.6, 0.1, 0.6);
+      fan.position.set(ux, H + 1.45, uz);
+      group.add(fan);
+    }
+    const mast = new THREE.Mesh(unitCyl, trim);
+    mast.scale.set(0.16, 6, 0.16);
+    mast.position.set(W * 0.3, H + 3.3, D * 0.1);
+    group.add(mast);
+    const beacon = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: 0xff4d4d }));
+    beacon.scale.set(0.22, 0.22, 0.22);
+    beacon.position.set(W * 0.3, H + 6.4, D * 0.1);
     group.add(beacon);
   }
 
@@ -626,6 +749,14 @@ export function buildBuilding(item: Item, index: number, windows: WindowInstance
           sign: null, // the title lives on the roof only
           roofSign: new THREE.MeshBasicMaterial({ map: officeSignTexture(item.title.split(' ')[0].toUpperCase(), (item.title.split(' ').slice(1).join(' ') || '').toUpperCase()), transparent: true }),
           roofSignW: 12,
+        }
+      : {}),
+    ...(item.theme === 'lab'
+      ? {
+          theme: 'lab' as const,
+          sign: null,
+          roofSign: new THREE.MeshBasicMaterial({ map: officeSignTexture('WHAT I WORK WITH', 'TOOLS & TECH', '#5fe0f0'), transparent: true }),
+          roofSignW: 13,
         }
       : {}),
     ...(item.theme === 'studio'

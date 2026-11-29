@@ -224,18 +224,92 @@
       "kicker": "Skills",
       "title": "What I Work With",
       "body": [
+        "The tools I build with day to day, grouped by what they are for. Pick a tab.",
         "Currently exploring: mobile performance optimization, offline-first application design, scalable Flutter architecture, product engineering, and building better developer workflows."
-      ],
-      "bullets": [
-        "Flutter · Dart",
-        "GetX · Bloc · Provider",
-        "Firebase · REST APIs · FastAPI",
-        "Hive · SQLite",
-        "Clean Architecture · DDD · SOLID"
       ],
       "color": "#2a7f9a",
       "height": 18,
-      "road": "north"
+      "road": "north",
+      "theme": "lab",
+      "sections": [
+        {
+          "title": "Mobile",
+          "body": [
+            "Production Android and iOS apps, built cross-platform."
+          ],
+          "tags": [
+            "Flutter",
+            "Dart",
+            "Android",
+            "iOS",
+            "Xcode"
+          ]
+        },
+        {
+          "title": "State & Architecture",
+          "body": [
+            "Scalable, testable app structure."
+          ],
+          "bullets": [
+            "State management: GetX, Bloc, Provider",
+            "Clean Architecture, Domain-Driven Design, SOLID principles",
+            "Offline-first application design"
+          ]
+        },
+        {
+          "title": "Backend & Data",
+          "body": [
+            "Services I build against, and where the data lives."
+          ],
+          "bullets": [
+            "Firebase · REST APIs · FastAPI",
+            "Local storage: Hive · SQLite",
+            "Databases: MySQL",
+            "Cloud: Amazon AWS"
+          ]
+        },
+        {
+          "title": "Languages & Web",
+          "body": [
+            "Where it started, and what I still reach for."
+          ],
+          "tags": [
+            "Dart",
+            "C",
+            "C++",
+            "JavaScript",
+            "HTML5",
+            "CSS3",
+            "PHP",
+            "Bootstrap",
+            "jQuery"
+          ]
+        },
+        {
+          "title": "Tools & Workflow",
+          "body": [
+            "How the work gets shipped."
+          ],
+          "bullets": [
+            "Version control: GitHub · Bitbucket",
+            "Planning: Jira",
+            "Editors: VS Code · Xcode · Visual Studio · PyCharm · NetBeans",
+            "AI assistants: ChatGPT · Google Gemini"
+          ]
+        },
+        {
+          "title": "Design",
+          "body": [
+            "Enough design to turn a mockup into a good screen."
+          ],
+          "tags": [
+            "Figma",
+            "Canva",
+            "Dribbble",
+            "Unsplash"
+          ]
+        }
+      ]
     },
     {
       "id": "home",
