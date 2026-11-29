@@ -521,6 +521,39 @@ export function buildBuilding(item: Item, index: number, windows: WindowInstance
   return { group: root, item, boxes: [box] };
 }
 
+/** The Indian national flag: saffron / white / green with the 24-spoke Ashoka Chakra. */
+function indiaFlagTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 450;
+  c.height = 300;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ff9933';
+  g.fillRect(0, 0, 450, 100);
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 100, 450, 100);
+  g.fillStyle = '#138808';
+  g.fillRect(0, 200, 450, 100);
+  g.strokeStyle = '#000080';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(225, 150, 40, 0, Math.PI * 2);
+  g.stroke();
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(225, 150);
+    g.lineTo(225 + Math.cos(a) * 40, 150 + Math.sin(a) * 40);
+    g.stroke();
+  }
+  g.fillStyle = '#000080';
+  g.beginPath();
+  g.arc(225, 150, 7, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /** Gate sign: "Indira Gandhi Group of Institutions" with a small crest. */
 function collegeGateTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -601,13 +634,13 @@ export function buildCollege(item: Item, index: number, windows: WindowInstance[
   const gz = -(L + 1.5);
   const pillar = lit(0x3b2d5c, 0.45);
   for (const x of [-10.6, 10.6]) {
-    mesh(unitBox, pillar, [1.8, 7, 1.8], [x, 3.5, gz]);
-    mesh(unitBox, lit(0xe8c36a, 0.6), [2.1, 0.4, 2.1], [x, 7.2, gz]);
+    mesh(unitBox, pillar, [1.8, 8.7, 1.6], [x, 4.35, gz]);
+    mesh(unitBox, lit(0xe8c36a, 0.6), [2.2, 0.35, 1.9], [x, 8.88, gz]);
     at(x, gz, 1, 1);
   }
-  mesh(unitBox, pillar, [23.2, 1.8, 1.6], [0, 7.6, gz]);
-  mesh(unitBox, lit(0xe8c36a, 0.6), [23.2, 0.2, 0.2], [0, 6.6, gz + 0.8]);
-  mesh(unitPlane, new THREE.MeshBasicMaterial({ map: collegeGateTexture(), transparent: true }), [16, 4, 1], [0, 8.85, gz + 0.82]);
+  mesh(unitBox, pillar, [22.6, 1.8, 1.3], [0, 7.6, gz]);
+  mesh(unitBox, lit(0xe8c36a, 0.6), [19, 0.2, 0.2], [0, 6.6, gz + 0.7]);
+  mesh(unitPlane, new THREE.MeshBasicMaterial({ map: collegeGateTexture(), transparent: true }), [16, 4, 1], [0, 8.85, gz + 0.72]);
 
   // ---- Quad: lawn, paths, plaza, flagpole ----
   const z0 = -(L + 5); // front edge of the lawn
@@ -620,7 +653,23 @@ export function buildCollege(item: Item, index: number, windows: WindowInstance[
   mesh(cyl, lit(0xd3ccbc, 0.5), [4.2, 0.06, 4.2], [0, 0.045, zc]);
   mesh(cyl, lit(0x8d8579, 0.5), [1.1, 0.5, 1.1], [0, 0.3, zc]); // monument base
   mesh(cyl, lit(0xf1eee7, 0.6), [0.07, 9, 0.07], [0, 4.6, zc]); // flagpole
-  mesh(unitPlane, new THREE.MeshBasicMaterial({ color: 0x6b4fa8, side: THREE.DoubleSide }), [2.6, 1.5, 1], [1.4, 8.2, zc]);
+  // The flag ripples in the wind: a travelling wave that grows toward the free edge, pinned at the pole.
+  const flagGeo = new THREE.PlaneGeometry(1, 1, 18, 8);
+  const flagPos = flagGeo.attributes.position as THREE.BufferAttribute;
+  const flagBase = Float32Array.from(flagPos.array);
+  const flag = mesh(flagGeo, new THREE.MeshBasicMaterial({ map: indiaFlagTexture(), side: THREE.DoubleSide }), [2.55, 1.7, 1], [1.4, 8.1, zc]);
+  flag.frustumCulled = false;
+  flag.onBeforeRender = () => {
+    const t = performance.now() / 1000;
+    for (let i = 0; i < flagPos.count; i++) {
+      const bx = flagBase[i * 3];
+      const by = flagBase[i * 3 + 1];
+      const u = bx + 0.5; // 0 at the pole, 1 at the free edge
+      const w = Math.sin(u * 7 - t * 4.2 + by * 1.6) * 0.1 + Math.sin(u * 3.1 - t * 2.3) * 0.04;
+      flagPos.setXYZ(i, bx - u * u * 0.04 * (1 + Math.sin(t * 3 + u * 5)), by - u * 0.04, w * u * 1.6);
+    }
+    flagPos.needsUpdate = true;
+  };
   at(0, zc, 1.3, 1.3);
 
   // ---- Buildings ----
