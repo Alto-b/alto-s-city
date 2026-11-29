@@ -115,6 +115,213 @@ function buildGate(): { group: THREE.Group; boxes: Box[] } {
 export const CAFE_BOX: Box = { minX: CAFE_X - 4.8, maxX: CAFE_X + 4.8, minZ: CAFE_Z - 6, maxZ: CAFE_Z + 6 };
 export const GATE_X = LOOP_HALF - 18;
 
+/** Spray-paint graffiti for the café's back wall: coffee, travel and development, with drips, tags and doodles. */
+export function cafeMural(): THREE.CanvasTexture {
+  const W = 1536;
+  const Hh = 448;
+  const [c, g] = canvas(W, Hh);
+  // painted-over concrete panel with a faint brick pattern
+  g.fillStyle = '#2b2a33';
+  g.fillRect(0, 0, W, Hh);
+  g.strokeStyle = 'rgba(255,255,255,0.05)';
+  g.lineWidth = 3;
+  for (let y = 0; y < Hh; y += 32) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(W, y);
+    g.stroke();
+    for (let x = (y / 32) % 2 ? 0 : 48; x < W; x += 96) {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, y + 32);
+      g.stroke();
+    }
+  }
+  // soft spray-paint blobs for the background colour washes
+  const blob = (x: number, y: number, r: number, col: string) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, col);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  blob(260, 230, 300, 'rgba(255,122,60,0.55)');
+  blob(770, 200, 320, 'rgba(0,200,200,0.45)');
+  blob(1270, 240, 300, 'rgba(180,90,255,0.5)');
+
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  // bubble-letter word: dark outline, bright fill, white highlight, drips
+  const word = (text: string, cx: number, cy: number, size: number, fill: string, rot: number) => {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(rot);
+    g.font = `900 ${size}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = size * 0.24;
+    g.strokeStyle = '#0d0d12';
+    g.strokeText(text, 5, 7);
+    g.strokeText(text, 0, 0);
+    g.fillStyle = fill;
+    g.fillText(text, 0, 0);
+    g.lineWidth = size * 0.05;
+    g.strokeStyle = 'rgba(255,255,255,0.75)';
+    g.strokeText(text, -2, -3);
+    const w = g.measureText(text).width;
+    g.fillStyle = fill;
+    for (let k = 0; k < 4; k++) {
+      const dx = -w / 2 + w * (0.12 + k * 0.25 + (k % 2) * 0.04);
+      const len = size * (0.22 + ((k * 37) % 5) * 0.08);
+      g.fillRect(dx - 4, size * 0.38, 8, len);
+      g.beginPath();
+      g.arc(dx, size * 0.38 + len, 6, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  };
+  word('COFFEE', 270, 150, 112, '#ffb347', -0.06);
+  word('TRAVEL', 770, 140, 112, '#4fe3d6', 0.03);
+  word('DEV', 1270, 150, 150, '#c58bff', -0.04);
+
+  // doodles
+  const stroke = (wd: number) => {
+    g.strokeStyle = '#0d0d12';
+    g.lineWidth = wd + 8;
+  };
+  // coffee cup under COFFEE
+  g.save();
+  g.translate(280, 355);
+  stroke(8);
+  const cup = () => {
+    g.beginPath();
+    g.moveTo(-46, -30);
+    g.lineTo(46, -30);
+    g.quadraticCurveTo(40, 38, 0, 40);
+    g.quadraticCurveTo(-40, 38, -46, -30);
+    g.closePath();
+  };
+  cup();
+  g.stroke();
+  g.beginPath();
+  g.arc(52, -4, 20, -1.2, 1.4);
+  g.stroke();
+  g.fillStyle = '#fff3e0';
+  cup();
+  g.fill();
+  g.strokeStyle = '#ffb347';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.arc(52, -4, 20, -1.2, 1.4);
+  g.stroke();
+  g.lineWidth = 6;
+  for (const x of [-20, 0, 20]) {
+    g.beginPath();
+    g.moveTo(x, -48);
+    g.bezierCurveTo(x - 14, -68, x + 14, -78, x, -98);
+    g.stroke();
+  }
+  g.restore();
+  // paper plane + dashed trail under TRAVEL
+  g.save();
+  g.translate(770, 350);
+  g.setLineDash([14, 14]);
+  g.strokeStyle = '#fff';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(-250, 40);
+  g.bezierCurveTo(-170, -20, -90, 70, -10, 0);
+  g.stroke();
+  g.setLineDash([]);
+  g.rotate(-0.3);
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = '#0d0d12';
+  g.lineWidth = 8;
+  g.beginPath();
+  g.moveTo(-10, 0);
+  g.lineTo(90, -14);
+  g.lineTo(30, 38);
+  g.lineTo(18, 14);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(90, -14);
+  g.lineTo(18, 14);
+  g.stroke();
+  // globe
+  g.translate(210, -10);
+  g.fillStyle = '#2d86c4';
+  g.beginPath();
+  g.arc(0, 0, 50, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = '#bff0ff';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.ellipse(0, 0, 22, 50, 0, 0, Math.PI * 2);
+  g.moveTo(-50, 0);
+  g.lineTo(50, 0);
+  g.stroke();
+  g.fillStyle = '#4fbf6a';
+  g.beginPath();
+  g.ellipse(-14, -14, 14, 9, 0.5, 0, Math.PI * 2);
+  g.ellipse(14, 16, 10, 14, -0.3, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // </> brackets + laptop under DEV
+  g.save();
+  g.translate(1260, 360);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const brackets = (col: string, wd: number) => {
+    g.strokeStyle = col;
+    g.lineWidth = wd;
+    g.beginPath();
+    g.moveTo(-60, -32);
+    g.lineTo(-100, 0);
+    g.lineTo(-60, 32);
+    g.moveTo(60, -32);
+    g.lineTo(100, 0);
+    g.lineTo(60, 32);
+    g.moveTo(14, -46);
+    g.lineTo(-14, 46);
+    g.stroke();
+  };
+  brackets('#0d0d12', 22);
+  brackets('#7dffb0', 11);
+  g.restore();
+
+  // tags, stars, arrows
+  g.fillStyle = '#fff';
+  g.font = `italic 700 38px ${FONT}`;
+  g.textAlign = 'center';
+  g.fillText('~ fuel · roam · build ~', 770, 425);
+  const star = (x: number, y: number, r: number, col: string) => {
+    g.fillStyle = col;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const rr = i % 2 ? r * 0.35 : r;
+      const a = (i / 8) * Math.PI * 2;
+      g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fill();
+  };
+  star(60, 60, 26, '#fff');
+  star(540, 330, 20, '#ffe066');
+  star(1010, 340, 22, '#ffe066');
+  star(1480, 70, 28, '#fff');
+  star(1480, 390, 18, '#7dffb0');
+  star(40, 400, 18, '#ffb347');
+  // spray speckle
+  for (let i = 0; i < 700; i++) {
+    g.fillStyle = `rgba(255,255,255,${Math.random() * 0.12})`;
+    g.fillRect(Math.random() * W, Math.random() * Hh, 2, 2);
+  }
+  return tex(c);
+}
+
 /** A small walkable café on the east side of the park, its terrace facing the fountain. */
 function buildCafe(): { group: THREE.Group; boxes: Box[] } {
   const { root, ctx } = createCtx(CAFE_X, CAFE_Z, -Math.PI / 2); // front (+z) faces -x, toward the fountain
@@ -126,15 +333,17 @@ function buildCafe(): { group: THREE.Group; boxes: Box[] } {
   const steel = lit(0xb9bcc6, 0.55);
   const dark = lit(0x23262d, 0.35);
 
-  ctx.add(unitBox, cream, [12, 0.12, 9], [0, 0.06, 0]);
-  wall(ctx, brick, 'x', -4.35, 0.3, -6, 6, H, []);
+  ctx.add(unitBox, cream, [12.3, 0.12, 9.3], [0, 0.06, 0]);
+  wall(ctx, brick, 'x', -4.35, 0.3, -5.7, 5.7, H, []);
   wall(ctx, wallMat, 'z', -5.85, 0.3, -4.5, 4.5, H, [{ a: -2.2, b: 2.2, y0: 0.9, y1: 2.7 }]);
   wall(ctx, wallMat, 'z', 5.85, 0.3, -4.5, 4.5, H, [{ a: -2.2, b: 2.2, y0: 0.9, y1: 2.7 }]);
-  wall(ctx, wallMat, 'x', 4.35, 0.3, -6, 6, H, [
+  wall(ctx, wallMat, 'x', 4.35, 0.3, -5.7, 5.7, H, [
     { a: -5.4, b: -2.3, y0: 0.9, y1: 2.7 },
     { a: -1.4, b: 1.4, y0: 0, y1: 2.7 },
     { a: 2.3, b: 5.4, y0: 0.9, y1: 2.7 },
   ]);
+  const mural = ctx.add(unitPlane, new THREE.MeshBasicMaterial({ map: cafeMural() }), [9.6, 2.8, 1], [0, 1.85, -4.53]);
+  mural.rotation.y = Math.PI; // faces out of the back wall
   // Roof, striped awning, neon sign.
   ctx.add(unitBox, lit(0x3a2a22, 0.4), [12.8, 0.3, 10.2], [0, H + 0.15, 0.4]);
   const awning = ctx.add(unitBox, stripedMat('#f4efe6', '#2a8f86'), [12.6, 0.08, 2.0], [0, 3.1, 5.4]);
@@ -248,57 +457,69 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   water.position.y = 0.5;
   group.add(water);
 
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 1.5, SEG), lit(0x9a9286, 0.5));
-  ped.position.y = 0.8;
-  group.add(ped);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.25 * K + 0.5, 0.7, 0.28, SEG), lit(0xb3ab9d, 0.5));
-  bowl.position.y = 1.62;
-  group.add(bowl);
-  const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(1.25 * K + 0.38, SEG), new THREE.MeshBasicMaterial({ map: waterTex, color: 0xd8f1ff }));
-  bowlWater.rotation.x = -Math.PI / 2;
-  bowlWater.position.y = 1.77;
-  group.add(bowlWater);
+  // A small central nozzle (no pedestal or bowl): the water itself is the fountain.
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.5, 20), lit(0x9a9286, 0.5));
+  nozzle.position.y = 0.6;
+  group.add(nozzle);
+  const NOZ_Y = 0.9;
 
-  // Rising jet (soft translucent column) + animated droplets: arcing streams that fall into the basin, and a centre fountain.
-  const jetMat = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.4, depthWrite: false });
-  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.16, 1, 16, 1, true), jetMat);
-  jet.position.y = 2.5;
-  group.add(jet);
-  const STREAMS = 12;
-  const PER = 7;
-  const DROPS = STREAMS * PER + 14;
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0.9 }), DROPS);
-  group.add(drops);
+  // Flowing water: arcing streams drawn as dense, overlapping streaks stretched along each trajectory, so they read as
+  // continuous ribbons of water rather than separate balls. A tall central plume plus ring of arcs that fall into the basin.
+  const reach = Ri - 0.45;
+  interface Stream { ang: number; range: number; rise: number; speed: number; phase: number; r: number }
+  const streams: Stream[] = [];
+  const ARCS = 18;
+  for (let i = 0; i < ARCS; i++) streams.push({ ang: (i / ARCS) * Math.PI * 2, range: reach * (i % 2 ? 0.62 : 0.9), rise: i % 2 ? 1.1 : 1.6, speed: 0.55, phase: i * 0.13, r: 0.034 });
+  const PLUME = 6;
+  for (let i = 0; i < PLUME; i++) streams.push({ ang: (i / PLUME) * Math.PI * 2 + 0.4, range: 0.5 + (i % 3) * 0.25, rise: 2.4 + (i % 2) * 0.5, speed: 0.7, phase: i * 0.21, r: 0.045 });
+  const SEGS = 16;
+  const streaks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xe4f6ff, transparent: true, opacity: 0.78, depthWrite: false }), streams.length * SEGS);
+  streaks.frustumCulled = false;
+  group.add(streaks);
+  const splashes = new THREE.InstancedMesh(new THREE.RingGeometry(0.85, 1, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }), ARCS);
+  splashes.frustumCulled = false;
+  group.add(splashes);
+  const WATER_Y = 0.52;
   const dm = new THREE.Matrix4();
   const dq = new THREE.Quaternion();
-  const bowlTop = 1.77;
-  const reach = Ri - 0.5;
+  const up = new THREE.Vector3(0, 1, 0);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  const pt = (st: Stream, u: number, out: THREE.Vector3): THREE.Vector3 => {
+    const d = st.range * u;
+    const y = NOZ_Y + st.rise * 4 * u * (1 - u) - (NOZ_Y - WATER_Y) * u;
+    return out.set(Math.cos(st.ang) * d, y, Math.sin(st.ang) * d);
+  };
   function animate(t: number): void {
     waterTex.rotation = t * 0.12;
     let n = 0;
-    for (let i = 0; i < STREAMS; i++) {
-      const ang = (i / STREAMS) * Math.PI * 2;
-      for (let j = 0; j < PER; j++) {
-        const u = (t * 0.55 + j / PER + i * 0.037) % 1;
-        const d = 0.5 + u * (reach - 0.4);
-        const y = bowlTop + 0.55 * 4 * u * (1 - u) - (bowlTop - 0.52) * u * u;
-        const sc = 0.075 * (1 - u * 0.3);
-        dm.compose(new THREE.Vector3(Math.cos(ang) * d, y, Math.sin(ang) * d), dq, new THREE.Vector3(sc, sc, sc));
-        drops.setMatrixAt(n++, dm);
+    for (const st of streams) {
+      for (let j = 0; j < SEGS; j++) {
+        const u0 = (t * st.speed * 0.5 + st.phase + j / SEGS) % 1;
+        const u1 = Math.min(1, u0 + 1.5 / SEGS);
+        pt(st, u0, a);
+        pt(st, u1, b);
+        dir.subVectors(b, a);
+        const len = dir.length();
+        dq.setFromUnitVectors(up, dir.divideScalar(len || 1));
+        mid.addVectors(a, b).multiplyScalar(0.5);
+        const thin = st.r * (1 + u0 * 0.5); // streams widen slightly as they break up
+        sc.set(thin, len, thin);
+        streaks.setMatrixAt(n++, dm.compose(mid, dq, sc));
       }
     }
-    for (let k = 0; k < 14; k++) {
-      const u = (t * 0.7 + k / 14) % 1;
-      const y = bowlTop + 0.1 + 2.0 * 4 * u * (1 - u);
-      const sp = Math.sin(k * 2.4) * 0.12 * (0.3 + u);
-      const sc = 0.09 * (1.1 - u * 0.4);
-      dm.compose(new THREE.Vector3(sp, y, Math.cos(k * 2.4) * 0.12 * (0.3 + u)), dq, new THREE.Vector3(sc, sc, sc));
-      drops.setMatrixAt(n++, dm);
+    streaks.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < ARCS; i++) {
+      const st = streams[i];
+      const k = (t * 0.9 + i * 0.37) % 1;
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+      const r = 0.12 + k * 0.45;
+      splashes.setMatrixAt(i, dm.compose(new THREE.Vector3(Math.cos(st.ang) * st.range, WATER_Y + 0.012, Math.sin(st.ang) * st.range), q, new THREE.Vector3(r, r, r)));
     }
-    drops.instanceMatrix.needsUpdate = true;
-    const pulse = 1 + Math.sin(t * 5) * 0.05;
-    jet.scale.set(1, 1.7 * pulse, 1);
-    jet.position.y = bowlTop + 0.85 * pulse;
+    splashes.instanceMatrix.needsUpdate = true;
   }
   animate(0);
   boxes.push(around(0, 0, 4.6 * K, 4.6 * K));
