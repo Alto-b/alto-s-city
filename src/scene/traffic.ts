@@ -115,7 +115,7 @@ function bike(color: number, rnd: () => number): { group: THREE.Group; wheels: T
   for (const sx of [-1, 1]) add(g, unitBox, dark, [0.14, 0.04, 0.05], [sx * 0.26, 0.32, -0.1]); // footpegs
 
   // Rider: hips on the seat, leaning forward, thighs forward to the pegs, arms reaching the bars.
-  const rider = makePerson({ ...randomLook(rnd), hat: 'helmet', hatColor: rnd() < 0.5 ? 0xc0392b : 0x2a5fb0 }, 0.9);
+  const rider = makePerson({ ...randomLook(rnd), outfit: 'tee', bottom: 'jeans', pants: 0x2f4b7c, bag: undefined, hat: 'helmet', hatColor: rnd() < 0.5 ? 0xc0392b : 0x2a5fb0 }, 0.9);
   const LEAN = 0.25;
   rider.group.position.set(0, 0.015, 0.2);
   rider.group.children[0].rotation.x = -LEAN;

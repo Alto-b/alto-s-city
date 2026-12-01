@@ -23,11 +23,30 @@ function paint(geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0): T
 }
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
+export type Gender = 'f' | 'm';
+export type HairStyle = 'short' | 'long' | 'ponytail' | 'bun' | 'curly' | 'bald';
+export type Outfit = 'tee' | 'shirt' | 'polo' | 'kurta' | 'hoodie' | 'blouse' | 'saree' | 'dress';
+export type Bottom = 'trousers' | 'jeans' | 'shorts' | 'skirt' | 'long';
+
 export interface PersonLook {
   shirt: number;
   pants: number;
   skin: number;
   hair: number;
+  gender?: Gender;
+  hairStyle?: HairStyle;
+  outfit?: Outfit;
+  bottom?: Bottom;
+  /** Skirt / saree / dress colour (defaults to the shirt colour for dresses and sarees). */
+  skirt?: number;
+  beard?: boolean;
+  moustache?: boolean;
+  glasses?: boolean;
+  sunglasses?: boolean;
+  bag?: 'backpack' | 'handbag';
+  bagColor?: number;
+  lanyard?: boolean;
+  shoes?: number;
   hat?: 'cap' | 'chef' | 'helmet' | 'beanie';
   hatColor?: number;
   apron?: number;
@@ -42,25 +61,100 @@ export interface Person {
   armR: THREE.Object3D;
 }
 
-const SHIRTS = [0xe85d75, 0x4aa3df, 0xf2b84b, 0x5fbf8a, 0x9b7bd6, 0xf08a4b, 0xeeeeee, 0x2f7f8f, 0xd9534f];
-const PANTS = [0x2b3445, 0x3b3f4d, 0x4a3b2c, 0x1f2a44, 0x5a5f6b];
+const BRIGHT = [0xe85d75, 0x4aa3df, 0xf2b84b, 0x5fbf8a, 0x9b7bd6, 0xf08a4b, 0x2f7f8f, 0xd9534f, 0xe86fa8, 0x3ab8a8];
+const NEUTRAL = [0xeeeeee, 0x2b3445, 0x4a4f5c, 0xd8d2c6, 0x1f2a44, 0x7a6a58];
+const PANTS = [0x2b3445, 0x3b3f4d, 0x4a3b2c, 0x1f2a44, 0x5a5f6b, 0x6b5b45];
+const JEANS = [0x2f4b7c, 0x3a5a8c, 0x1f3354, 0x4a6a9a];
 const SKINS = [0xf1c9a5, 0xd9a06f, 0xb7794b, 0x8a5a3a, 0x6b4328];
 const HAIRS = [0x1a1410, 0x2a1d14, 0x3d2a1c, 0x111111, 0x6b4a2a];
+const BAGS = [0x2f7f8f, 0xd9534f, 0x3a3f4d, 0xf2b84b, 0x6b4a2a];
 
-export function randomLook(rnd: () => number): PersonLook {
+/** A varied, believable passer-by: gender, hair, clothes, accessories, all drawn from Indian everyday dress. */
+export function randomLook(rnd: () => number, gender?: Gender): PersonLook {
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
-  return { shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKINS), hair: pick(HAIRS) };
+  const g: Gender = gender ?? (rnd() < 0.5 ? 'f' : 'm');
+  const skin = pick(SKINS);
+  const older = rnd() < 0.12;
+  const hair = older ? 0x9a9a9a : pick(HAIRS);
+  const look: PersonLook = { shirt: pick(BRIGHT), pants: pick(PANTS), skin, hair, gender: g, shoes: rnd() < 0.5 ? 0x1a1a22 : 0xf2f2f2 };
+  const r = rnd();
+  if (g === 'f') {
+    look.hairStyle = pick<HairStyle>(['long', 'long', 'ponytail', 'bun', 'short', 'curly']);
+    if (r < 0.28) { look.outfit = 'kurta'; look.bottom = 'long'; look.pants = pick(NEUTRAL); }
+    else if (r < 0.4) { look.outfit = 'saree'; look.bottom = 'long'; look.skirt = pick(BRIGHT); look.shirt = pick(BRIGHT); }
+    else if (r < 0.62) { look.outfit = 'blouse'; look.bottom = 'jeans'; look.pants = pick(JEANS); }
+    else if (r < 0.78) { look.outfit = 'dress'; look.bottom = 'skirt'; look.skirt = look.shirt; }
+    else if (r < 0.9) { look.outfit = 'tee'; look.bottom = 'skirt'; look.skirt = pick(PANTS); }
+    else { look.outfit = 'hoodie'; look.bottom = 'jeans'; look.pants = pick(JEANS); }
+    if (rnd() < 0.35) look.bag = 'handbag';
+  } else {
+    look.hairStyle = pick<HairStyle>(['short', 'short', 'short', 'curly', 'bald']);
+    if (r < 0.32) { look.outfit = 'shirt'; look.bottom = 'trousers'; look.shirt = pick([...BRIGHT, ...NEUTRAL]); }
+    else if (r < 0.56) { look.outfit = 'tee'; look.bottom = 'jeans'; look.pants = pick(JEANS); }
+    else if (r < 0.68) { look.outfit = 'kurta'; look.bottom = 'long'; look.pants = pick(NEUTRAL); }
+    else if (r < 0.78) { look.outfit = 'hoodie'; look.bottom = 'jeans'; look.pants = pick(JEANS); }
+    else if (r < 0.9) { look.outfit = 'tee'; look.bottom = 'shorts'; }
+    else { look.outfit = 'polo'; look.bottom = 'trousers'; }
+    look.beard = rnd() < 0.38;
+    look.moustache = !look.beard && rnd() < 0.3;
+    if (rnd() < 0.2) look.hat = 'cap';
+    if (rnd() < 0.3) look.bag = 'backpack';
+  }
+  if (rnd() < 0.18) look.glasses = true;
+  else if (rnd() < 0.06) look.sunglasses = true;
+  if (look.bag === 'backpack' || look.bag === 'handbag') look.bagColor = pick(BAGS);
+  look.hatColor = pick(BRIGHT);
+  return look;
 }
 
-/** A small low-poly person (forward = -z, ~1.75 m): a merged torso+head, plus swinging legs and arms. */
+/** A small low-poly person (forward = -z, ~1.75 m): a merged torso+head+clothing, plus swinging legs and arms. */
 export function makePerson(look: PersonLook, scale = 1): Person {
+  const gender = look.gender ?? 'm';
+  const outfit = look.outfit ?? 'tee';
+  const bottom = look.bottom ?? 'trousers';
+  const hairStyle = look.hairStyle ?? 'short';
+  const female = gender === 'f';
+  const shoulder = female ? 0.4 : 0.44;
   const group = new THREE.Group();
+  const skirted = bottom === 'skirt' || outfit === 'saree' || outfit === 'dress';
   const parts: THREE.BufferGeometry[] = [
-    paint(box(0.44, 0.58, 0.25), look.shirt, 0, 1.16, 0),
+    paint(box(shoulder, 0.58, female ? 0.23 : 0.25), look.shirt, 0, 1.16, 0),
     paint(box(0.12, 0.1, 0.12), look.skin, 0, 1.5, 0),
-    paint(new THREE.SphereGeometry(0.14, 10, 8), look.skin, 0, 1.64, 0),
-    paint(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), look.hair, 0, 1.66, 0.01),
+    paint(new THREE.SphereGeometry(female ? 0.135 : 0.14, 10, 8), look.skin, 0, 1.64, 0),
   ];
+  if (female) parts.push(paint(box(0.38, 0.1, 0.23), look.shirt, 0, 0.9, 0)); // hips
+  // face: eyes, a hint of mouth, glasses
+  const eye = look.sunglasses ? 0x0a0a0c : 0x1a1410;
+  parts.push(paint(box(0.03, 0.03, 0.014), eye, -0.05, 1.655, -0.138), paint(box(0.03, 0.03, 0.014), eye, 0.05, 1.655, -0.138), paint(box(0.05, 0.012, 0.012), female ? 0x9a3a4a : 0x6a3a30, 0, 1.595, -0.138));
+  if (look.glasses) parts.push(paint(box(0.04, 0.034, 0.012), 0x2a2d35, -0.05, 1.656, -0.146), paint(box(0.04, 0.034, 0.012), 0x2a2d35, 0.05, 1.656, -0.146), paint(box(0.03, 0.01, 0.01), 0x2a2d35, 0, 1.662, -0.146));
+  if (look.sunglasses) parts.push(paint(box(0.17, 0.04, 0.012), 0x14161c, 0, 1.656, -0.146));
+  // facial hair: a softer brown than the head hair, hugging the jaw instead of masking the mouth
+  const facial = new THREE.Color(look.hair).lerp(new THREE.Color(0x5a4636), 0.4).getHex();
+  if (look.beard) parts.push(paint(box(0.12, 0.05, 0.04), facial, 0, 1.566, -0.12), paint(box(0.02, 0.07, 0.05), facial, -0.075, 1.6, -0.1), paint(box(0.02, 0.07, 0.05), facial, 0.075, 1.6, -0.1));
+  if (look.moustache || look.beard) parts.push(paint(box(0.08, 0.018, 0.02), facial, 0, 1.612, -0.142));
+  // hair
+  // the hairline stops above the eyes (polar angle 0.42 pi); long styles add hair behind the head separately
+  const cap = () => paint(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), look.hair, 0, 1.66, 0.012);
+  if (hairStyle === 'short') parts.push(cap());
+  else if (hairStyle === 'curly') parts.push(paint(new THREE.SphereGeometry(0.185, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), look.hair, 0, 1.675, 0.022));
+  else if (hairStyle === 'long') parts.push(cap(), paint(box(0.3, 0.5, 0.1), look.hair, 0, 1.5, 0.11));
+  else if (hairStyle === 'ponytail') parts.push(cap(), paint(new THREE.SphereGeometry(0.05, 6, 5), look.hair, 0, 1.68, 0.16), paint(box(0.05, 0.3, 0.05), look.hair, 0, 1.5, 0.19));
+  else if (hairStyle === 'bun') parts.push(cap(), paint(new THREE.SphereGeometry(0.075, 8, 6), look.hair, 0, 1.8, 0.07));
+  // clothing by outfit
+  if (outfit === 'kurta') parts.push(paint(box(0.43, 0.34, 0.26), look.shirt, 0, 0.7, 0));
+  if (outfit === 'shirt' || outfit === 'polo') parts.push(paint(box(0.18, 0.04, 0.14), 0xf4f4f4, 0, 1.465, -0.01));
+  if (outfit === 'hoodie') parts.push(paint(box(0.28, 0.12, 0.13), look.shirt, 0, 1.49, 0.09), paint(box(0.22, 0.1, 0.02), look.shirt, 0, 0.98, -0.13));
+  if (outfit === 'saree') parts.push(paint(box(0.12, 0.62, 0.29), look.skirt ?? look.shirt, -0.12, 1.12, 0.005), paint(box(0.4, 0.05, 0.27), look.skirt ?? look.shirt, 0, 0.88, 0));
+  if (look.lanyard) parts.push(paint(box(0.05, 0.075, 0.012), 0xffffff, 0, 1.24, -0.13), paint(box(0.012, 0.18, 0.01), 0x2a8f86, 0, 1.31, -0.128));
+  // skirt / dress / saree skirt: a flared cone over the legs
+  if (skirted) {
+    const hem = outfit === 'saree' ? 0.12 : outfit === 'dress' ? 0.38 : 0.45;
+    const colour = look.skirt ?? look.shirt;
+    parts.push(paint(new THREE.CylinderGeometry(0.17, outfit === 'saree' ? 0.2 : 0.26, 0.9 - hem, 12), colour, 0, (0.9 + hem) / 2, 0));
+  }
+  if (look.bag === 'backpack') parts.push(paint(box(0.3, 0.42, 0.13), look.bagColor ?? 0x2f7f8f, 0, 1.18, 0.19), paint(box(0.03, 0.4, 0.02), 0x15161c, -0.12, 1.2, -0.125), paint(box(0.03, 0.4, 0.02), 0x15161c, 0.12, 1.2, -0.125));
+  if (look.bag === 'handbag') parts.push(paint(box(0.09, 0.2, 0.22), look.bagColor ?? 0x6b4a2a, 0.3, 0.95, 0), paint(box(0.012, 0.35, 0.012), 0x15161c, 0.27, 1.3, 0));
+  if (look.apron) parts.push(paint(box(0.4, 0.4, 0.03), look.apron, 0, 1.06, -0.14));
   if (look.uniform) {
     const u = look.uniform;
     parts.push(paint(box(0.46, 0.07, 0.27), u.belt, 0, 0.9, 0), paint(box(0.07, 0.06, 0.02), 0xd9b648, 0, 0.9, -0.14));
@@ -69,10 +163,23 @@ export function makePerson(look: PersonLook, scale = 1): Person {
     if (u.radio) parts.push(paint(box(0.08, 0.13, 0.06), 0x15171c, -0.13, 1.28, -0.14), paint(box(0.015, 0.1, 0.015), 0x15171c, -0.15, 1.4, -0.14));
     if (u.epaulettes) parts.push(paint(box(0.12, 0.025, 0.2), 0x15171c, -0.17, 1.455, 0), paint(box(0.12, 0.025, 0.2), 0x15171c, 0.17, 1.455, 0));
   }
-  if (look.apron) parts.push(paint(box(0.4, 0.4, 0.03), look.apron, 0, 1.06, -0.14));
   if (look.hat === 'cap') parts.push(paint(box(0.3, 0.07, 0.3), look.hatColor ?? 0x2a5fb0, 0, 1.76, 0), paint(box(0.26, 0.03, 0.14), look.hatColor ?? 0x2a5fb0, 0, 1.74, -0.2), ...(look.uniform ? [paint(box(0.07, 0.07, 0.02), 0xd9b648, 0, 1.77, -0.155)] : []));
   if (look.hat === 'chef') parts.push(paint(new THREE.CylinderGeometry(0.15, 0.13, 0.26, 10), 0xffffff, 0, 1.86, 0));
-  if (look.hat === 'helmet') parts.push(paint(new THREE.SphereGeometry(0.19, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), look.hatColor ?? 0xc0392b, 0, 1.67, 0));
+  if (look.hat === 'helmet') {
+    // an open-face riding helmet: a rounded shell with a white stripe, a tinted visor, a neck roll and a chin strap
+    const shell = new THREE.SphereGeometry(0.19, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68);
+    shell.scale(1, 0.96, 1.1);
+    const col = look.hatColor ?? 0xc0392b;
+    parts.push(
+      paint(shell, col, 0, 1.665, 0.015),
+      paint(box(0.04, 0.012, 0.34), 0xf4f4f4, 0, 1.849, 0.015),
+      paint(box(0.205, 0.075, 0.03), 0x1a2430, 0, 1.655, -0.19),
+      paint(box(0.22, 0.03, 0.05), 0x15161b, 0, 1.745, -0.196),
+      paint(box(0.2, 0.05, 0.08), 0x15161b, 0, 1.55, 0.12),
+      paint(box(0.012, 0.09, 0.012), 0x15161b, -0.085, 1.55, -0.04),
+      paint(box(0.012, 0.09, 0.012), 0x15161b, 0.085, 1.55, -0.04),
+    );
+  }
   if (look.hat === 'beanie') parts.push(paint(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), look.hatColor ?? 0xd9534f, 0, 1.68, 0));
   const body = new THREE.Mesh(mergeGeometries(parts)!, mat);
   group.add(body);
@@ -84,13 +191,22 @@ export function makePerson(look: PersonLook, scale = 1): Person {
     group.add(pivot);
     return pivot;
   };
-  const leg = () => mergeGeometries([paint(box(0.17, 0.8, 0.2), look.pants, 0, -0.38, 0), paint(box(0.18, 0.08, 0.28), 0x1a1a22, 0, -0.8, -0.04)])!;
-  const arm = () => mergeGeometries([paint(box(0.11, 0.3, 0.13), look.shirt, 0, -0.14, 0), paint(box(0.1, 0.3, 0.12), look.skin, 0, -0.44, 0)])!;
+  const shoes = look.shoes ?? 0x1a1a22;
+  const legW = female ? 0.15 : 0.17;
+  const shoe = paint(box(0.18, 0.08, 0.28), shoes, 0, -0.8, -0.04);
+  const leg = () => {
+    if (bottom === 'shorts') return mergeGeometries([paint(box(legW, 0.36, 0.2), look.pants, 0, -0.18, 0), paint(box(legW - 0.02, 0.4, 0.17), look.skin, 0, -0.56, 0), shoe])!;
+    if (bottom === 'skirt' || outfit === 'dress') return mergeGeometries([paint(box(legW - 0.02, 0.8, 0.17), look.skin, 0, -0.4, 0), shoe])!;
+    if (outfit === 'saree') return mergeGeometries([paint(box(legW, 0.8, 0.19), look.skirt ?? look.shirt, 0, -0.38, 0), shoe])!;
+    return mergeGeometries([paint(box(legW, 0.8, 0.2), look.pants, 0, -0.38, 0), shoe])!;
+  };
+  const sleeveLen = outfit === 'tee' || outfit === 'polo' || outfit === 'blouse' || outfit === 'dress' ? 0.2 : 0.3;
+  const arm = () => mergeGeometries([paint(box(0.11, sleeveLen, 0.13), look.shirt, 0, -sleeveLen / 2, 0), paint(box(0.1, 0.6 - sleeveLen, 0.12), look.skin, 0, -(sleeveLen + (0.6 - sleeveLen) / 2), 0)])!;
   const legL = limb(leg(), -0.11, 0.85);
   const legR = limb(leg(), 0.11, 0.85);
-  const armL = limb(arm(), -0.28, 1.42);
-  const armR = limb(arm(), 0.28, 1.42);
-  group.scale.setScalar(scale);
+  const armL = limb(arm(), -shoulder / 2 - 0.06, 1.42);
+  const armR = limb(arm(), shoulder / 2 + 0.06, 1.42);
+  group.scale.setScalar(scale * (female ? 0.95 : 1));
   return { group, legL, legR, armL, armR };
 }
 
@@ -262,14 +378,14 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
       'Welcome to alto’s city! Every building here is a piece of his story: school, jobs, projects, skills and home.',
       'Press M for the map, V to open details on whatever you point at, Space to jump. The progress bar at the bottom jumps you between districts.',
     ],
-  }, { ...randomLook(rnd), shirt: 0x3ad6c0, hair: 0x1a1410, hat: undefined }, { wave: true });
+  }, { shirt: 0xe84a10, pants: 0x2f4b7c, skin: 0xd9a06f, hair: 0x1a1410, gender: 'f', hairStyle: 'long', outfit: 'blouse', bottom: 'jeans', lanyard: true, bag: 'handbag', bagColor: 0x6b4a2a }, { wave: true });
 
   const bar = cafe(0.2, -3.9);
   friendly({ x: bar.x, z: bar.z }, { x: 14 - 5.5, z: -9 + 0.2 }, {
     role: 'Café · Barista',
     name: 'Ravi',
     lines: ['Fresh brews, baked daily. Take a seat on the terrace: the fountain is best at dusk.', 'The café wall out back is covered in graffiti: coffee, travel and code, the three things that keep the city running.'],
-  }, { shirt: 0xf1eee7, pants: 0x2b3445, skin: 0xb7794b, hair: 0x111111, hat: 'cap', hatColor: 0x2a8f86, apron: 0x7a4b2a });
+  }, { shirt: 0xf1eee7, pants: 0x2b3445, skin: 0xb7794b, hair: 0x111111, gender: 'm', outfit: 'shirt', beard: true, hat: 'cap', hatColor: 0x2a8f86, apron: 0x7a4b2a });
 
   // The security guard patrols: stands his post and looks around, steps into the booth to sit, comes out, strolls up the
   // avenue and back.
@@ -289,6 +405,9 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     pants: 0x1f2a44,
     skin: 0x8a5a3a,
     hair: 0x111111,
+    gender: 'm',
+    outfit: 'shirt',
+    moustache: true,
     hat: 'cap',
     hatColor: 0x1f2a44,
     uniform: { belt: 0x15171c, tie: 0x1f2a44, badge: true, radio: true, epaulettes: true },
@@ -312,20 +431,20 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     role: 'College · Student',
     name: 'Anu',
     lines: [find('igcas').body[0], 'Alto studied a Bachelor of Computer Applications with Artificial Intelligence here, 2020 – 2023.'],
-  }, { shirt: 0xf2b84b, pants: 0x3b3f4d, skin: 0xd9a06f, hair: 0x1a1410 });
+  }, { shirt: 0xf2b84b, pants: 0xeeeeee, skin: 0xd9a06f, hair: 0x1a1410, gender: 'f', hairStyle: 'ponytail', outfit: 'kurta', bottom: 'long', bag: 'backpack', bagColor: 0x2f7f8f, lanyard: true });
 
   const proj = toWorld(ROADS.north, -8.4, -(find('projects').at + 8));
   friendly(proj, toWorld(ROADS.north, -12, -(find('projects').at + 8)), {
     role: 'Studio · Tester',
     name: 'Pooja',
     lines: ['The glass cabinets show four apps Alto built: Word Bombs, CodeFascia, English Mastery and Medilink.', 'Look at the building and press V to open each one: the stack, the features and the repositories.'],
-  }, { shirt: 0x9b7bd6, pants: 0x2b3445, skin: 0xd9a06f, hair: 0x2a1d14 });
+  }, { shirt: 0x9b7bd6, pants: 0x2b3445, skin: 0xd9a06f, hair: 0x2a1d14, gender: 'f', hairStyle: 'bun', outfit: 'kurta', bottom: 'long', glasses: true });
 
   // customers at the café's indoor tables
   for (const [lx, lz, tx, tz, shirt] of [[4.25, 0.6, 3.4, 0.6, 0x4aa3df], [-0.35, 1.6, -1.2, 1.6, 0xe85d75]] as [number, number, number, number, number][]) {
     const p = cafe(lx, lz);
     const t = cafe(tx, tz);
-    friendly(p, t, { role: 'Café · Regular', name: shirt === 0x4aa3df ? 'Joel' : 'Nisha', lines: ['Best flat white in the city. Don’t tell the barista I said that.'] }, { ...randomLook(rnd), shirt }, { seated: true });
+    friendly(p, t, { role: 'Café · Regular', name: shirt === 0x4aa3df ? 'Joel' : 'Nisha', lines: ['Best flat white in the city. Don’t tell the barista I said that.'] }, { ...randomLook(rnd, shirt === 0x4aa3df ? 'm' : 'f'), shirt }, { seated: true });
   }
 
   // people at the quad's outdoor pods and the coffee kiosk tables: laptops only for those who brought one
@@ -368,7 +487,7 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
     role: 'Coffee Break · Barista',
     name: 'Kiran',
     lines: ['Coffee, tea and a few bites. Grab a stool at the counter or a table under the umbrellas.', 'The work pods by the pool are free to use: bring a laptop, or just sit and talk. Vending machines are round the side if the queue is long.'],
-  }, { shirt: 0x2a8f86, pants: 0x23262d, skin: 0xd9a06f, hair: 0x2a1d14, hat: 'cap', hatColor: 0x23262d, apron: 0x7a4b2a });
+  }, { shirt: 0x2a8f86, pants: 0x23262d, skin: 0xd9a06f, hair: 0x2a1d14, gender: 'f', hairStyle: 'ponytail', outfit: 'tee', hat: 'cap', hatColor: 0x23262d, apron: 0x7a4b2a });
   sitter(65.65, 15.6, 66.5, 15.6, { cup: true, chat: true, seatY: -0.35, tableY: 0.81 });
   sitter(67.35, 15.6, 66.5, 15.6, { cup: true, chat: true, seatY: -0.35, tableY: 0.81 });
   sitter(72.85, 15.6, 72, 15.6, { cup: true, chat: true, seatY: -0.35, tableY: 0.81 });
@@ -386,7 +505,7 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
       role: 'Modifikasi Cartel · Mechanic',
       name: 'Joe',
       lines: ['Four rides inside: a 2010 Swift, a 2005 Škoda Octavia vRS Mk1, a Yamaha FZ25 and a 2023 KTM ADV390.', 'Walk right in. The gamer den, living room, kitchen and bedroom are all open too.'],
-    }, { shirt: 0xc0392b, pants: 0x23262d, skin: 0xb7794b, hair: 0x111111, hat: 'cap', hatColor: 0xc0392b });
+    }, { shirt: 0xc0392b, pants: 0x23262d, skin: 0xb7794b, hair: 0x111111, gender: 'm', outfit: 'shirt', beard: true, moustache: false, hat: 'cap', hatColor: 0xc0392b });
     void gz;
   }
 
