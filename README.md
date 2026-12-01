@@ -2,7 +2,7 @@
 
 A portfolio site for **Alto B Puthethu**, Senior Mobile Engineer (Flutter · Android & iOS), with a small first-person 3D city
 built into it. The page is the portfolio (experience, projects with stack diagrams, skills, education); the city is a
-feature: a live preview sits in the hero, and **Enter the city** takes over the screen so you can walk it. Each building is
+feature: a live preview sits in the hero, and **Explore my city** takes over the screen so you can walk it. Each building is
 a chapter of the same story. Everything in 3D is generated in code: no models, no downloaded textures.
 
 - Desktop: WASD, mouse look, Space to jump, Ctrl to crouch, `M` map, `V` details, `I` performance panel.

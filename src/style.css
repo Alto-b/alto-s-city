@@ -481,3 +481,33 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .q-bar-actions { gap: 1.2rem; }
 .q-bar-actions .q-link { font-size: 0.875rem; border-bottom-color: transparent; white-space: nowrap; }
 .q-foot .q-links { margin: 1.1rem 0 1.4rem; }
+
+/* hero: photo, name, role, intro, then a short facts list, then links */
+.q-ident { margin-bottom: 1.1rem; }
+.q-avatar-lg { width: 76px; height: 76px; }
+.q-intro { max-width: 32rem; margin: 0 0 1.6rem; }
+.q-facts { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.45rem 1rem; margin: 0 0 1.6rem; padding: 1.1rem 0 0; border-top: 1px solid var(--line); max-width: 32rem; font-size: var(--t-meta); line-height: 1.55; }
+.q-facts dt { color: var(--muted); }
+.q-facts dd { margin: 0; color: var(--ink-2); }
+.q-hero .q-links { margin-top: 0; }
+
+/* hero / footer links: clearly clickable (stronger underline, arrow for external) */
+.q-links .q-link { font-weight: 550; border-bottom: 1.5px solid rgba(20, 23, 28, 0.35); padding-bottom: 2px; transition: color 0.15s, border-color 0.15s; }
+.q-links .q-link:hover { color: var(--accent-text); border-bottom-color: var(--accent-text); }
+
+/* hero: photo sits beside the name so the text column is about as tall as the preview, and the two line up top and bottom */
+.q-head { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.2rem; }
+.q-head .q-avatar-lg { width: 88px; height: 88px; }
+.q-head h1 { margin: 0 0 0.35rem; font-size: clamp(2.2rem, 4.4vw, 3.2rem); }
+.q-head .q-role { margin: 0; }
+.q-intro { margin-bottom: 1.1rem; }
+.q-facts { padding-top: 0.9rem; margin-bottom: 1.2rem; gap: 0.35rem 1rem; }
+@media (min-width: 821px) {
+  .q-hero { align-items: stretch; padding: 3rem 0; }
+  .q-hero-text { display: flex; flex-direction: column; justify-content: center; }
+  .q-preview { aspect-ratio: auto; min-height: 350px; }
+}
+@media (max-width: 820px) { .q-head .q-avatar-lg { width: 68px; height: 68px; } }
+.q-head { gap: 1.7rem; }
+.q-head h1 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); margin-bottom: 0.3rem; }
+.q-head .q-role { font-size: 0.95rem; }
