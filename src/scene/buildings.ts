@@ -279,56 +279,144 @@ const SKILL_ROWS: { label: string; chips: [string, string, string][] }[] = [
   { label: 'DESIGN & AI', chips: [['FIGMA', '#f24e1e', '#fff'], ['CANVA', '#00c4cc', '#04282b'], ['DRIBBBLE', '#ea4c89', '#fff'], ['CHATGPT', '#10a37f', '#fff'], ['GEMINI', '#8e75f0', '#fff']] },
 ];
 
-/** A lit display cabinet holding a phone mockup of one app. */
+/**
+ * A lit display cabinet holding a phone mockup of one app. The screen cycles through up to four real screenshots if
+ * `public/apps/<app-slug>/1.png … 4.png` exist; otherwise through generated placeholder screens.
+ */
+interface Cabinet {
+  texture: THREE.CanvasTexture;
+  draw: () => void;
+  step: () => void;
+}
+const cabinets: Cabinet[] = [];
+let cabinetTimer = 0;
+
 function appCabinetTexture(title: string, i: number): THREE.CanvasTexture {
   const pal = [['#ff9a3d', '#e8435a'], ['#3ad6c0', '#2d6fd6'], ['#b57bff', '#ff6fa8'], ['#5ee08a', '#2cc4d9']][i % 4];
   const c = document.createElement('canvas');
   c.width = 288;
   c.height = 352;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#10131c';
-  g.fillRect(0, 0, 288, 352);
-  g.strokeStyle = '#ffb347';
-  g.lineWidth = 6;
-  g.strokeRect(3, 3, 282, 346);
-  // phone body + screen
-  g.fillStyle = '#05060a';
-  g.beginPath();
-  g.roundRect(64, 22, 160, 308, 22);
-  g.fill();
-  const grad = g.createLinearGradient(0, 36, 0, 316);
-  grad.addColorStop(0, pal[0]);
-  grad.addColorStop(1, pal[1]);
-  g.fillStyle = grad;
-  g.beginPath();
-  g.roundRect(72, 34, 144, 284, 14);
-  g.fill();
-  g.fillStyle = '#05060a';
-  g.beginPath();
-  g.roundRect(120, 38, 48, 10, 5);
-  g.fill();
-  // UI blocks
-  g.fillStyle = 'rgba(255,255,255,0.88)';
-  g.beginPath();
-  g.arc(144, 104, 26, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.25)';
-  for (let r = 0; r < 3; r++) {
+  const texture = new THREE.CanvasTexture(c);
+  const images: HTMLImageElement[] = [];
+  let frame = Math.floor(Math.random() * 3);
+
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  for (let n = 1; n <= 4; n++) {
+    const img = new Image();
+    img.onload = () => {
+      images.push(img);
+      draw();
+    };
+    img.src = `${import.meta.env.BASE_URL}apps/${slug}/${n}.png`;
+  }
+
+  const SX = 72;
+  const SY = 34;
+  const SW = 144;
+  const SH = 284;
+  const screens: ((x: number, y: number, w: number, h: number) => void)[] = [
+    (x, y, w) => {
+      // home: avatar + rows
+      g.fillStyle = 'rgba(255,255,255,0.88)';
+      g.beginPath();
+      g.arc(x + w / 2, y + 70, 26, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      for (let r = 0; r < 3; r++) {
+        g.beginPath();
+        g.roundRect(x + 14, y + 198 + r * 24, w - 28, 16, 8);
+        g.fill();
+      }
+    },
+    (x, y, w) => {
+      // dashboard: bars + line
+      g.fillStyle = 'rgba(255,255,255,0.2)';
+      g.beginPath();
+      g.roundRect(x + 12, y + 40, w - 24, 110, 10);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      [0.4, 0.7, 0.5, 0.9, 0.6].forEach((v, k) => g.fillRect(x + 24 + k * 22, y + 140 - v * 90, 14, v * 90));
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      for (let r = 0; r < 3; r++) {
+        g.beginPath();
+        g.roundRect(x + 14, y + 170 + r * 30, w - 28, 22, 8);
+        g.fill();
+      }
+    },
+    (x, y, w, h) => {
+      // card grid + bottom nav
+      g.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) {
+        g.beginPath();
+        g.roundRect(x + 12 + k * ((w - 36) / 2 + 12), y + 52 + r * 84, (w - 36) / 2, 72, 12);
+        g.fill();
+      }
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(x, y + h - 36, w, 36);
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let k = 0; k < 4; k++) {
+        g.beginPath();
+        g.arc(x + 20 + k * ((w - 40) / 3), y + h - 18, 6, 0, Math.PI * 2);
+        g.fill();
+      }
+    },
+  ];
+
+  function draw(): void {
+    g.fillStyle = '#10131c';
+    g.fillRect(0, 0, 288, 352);
+    g.strokeStyle = '#ffb347';
+    g.lineWidth = 6;
+    g.strokeRect(3, 3, 282, 346);
+    g.fillStyle = '#05060a';
     g.beginPath();
-    g.roundRect(86, 232 + r * 24, 116, 16, 8);
+    g.roundRect(64, 22, 160, 308, 22);
     g.fill();
+    g.save();
+    g.beginPath();
+    g.roundRect(SX, SY, SW, SH, 14);
+    g.clip();
+    if (images.length) {
+      const img = images[frame % images.length];
+      const k = Math.max(SW / img.width, SH / img.height); // cover
+      g.drawImage(img, SX + (SW - img.width * k) / 2, SY + (SH - img.height * k) / 2, img.width * k, img.height * k);
+    } else {
+      const grad = g.createLinearGradient(0, SY, 0, SY + SH);
+      grad.addColorStop(0, pal[0]);
+      grad.addColorStop(1, pal[1]);
+      g.fillStyle = grad;
+      g.fillRect(SX, SY, SW, SH);
+      screens[frame % screens.length](SX, SY, SW, SH);
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      let size = 28;
+      g.font = `800 ${size}px ${FONT}`;
+      while (g.measureText(title).width > 124 && size > 14) {
+        size -= 2;
+        g.font = `800 ${size}px ${FONT}`;
+      }
+      g.fillText(title, SX + SW / 2, SY + 142);
+    }
+    g.restore();
+    g.fillStyle = '#05060a';
+    g.beginPath();
+    g.roundRect(120, 38, 48, 10, 5);
+    g.fill();
+    texture.needsUpdate = true;
   }
-  g.fillStyle = '#ffffff';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  let size = 28;
-  g.font = `800 ${size}px ${FONT}`;
-  while (g.measureText(title).width > 132 && size > 14) {
-    size -= 2;
-    g.font = `800 ${size}px ${FONT}`;
-  }
-  g.fillText(title, 144, 176);
-  return new THREE.CanvasTexture(c);
+  draw();
+  cabinets.push({
+    texture,
+    draw,
+    step: () => {
+      frame++;
+      draw();
+    },
+  });
+  if (!cabinetTimer) cabinetTimer = window.setInterval(() => cabinets.forEach((cab) => cab.step()), 3500);
+  return texture;
 }
 
 function officeSignTexture(name: string, descriptor: string, accent = '#3ad6c0'): THREE.CanvasTexture {

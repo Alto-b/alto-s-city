@@ -2,6 +2,8 @@ import raw from './content.json';
 
 export interface Block {
   meta?: string;
+  /** A layered stack diagram (UI → state → data), drawn from the project's listed technologies. */
+  stack?: { layer: string; tech: string }[];
   body: string[];
   bullets?: string[];
   tags?: string[];
@@ -16,6 +18,8 @@ export interface Zone extends Block {
   id: string;
   kicker: string;
   title: string;
+  /** The full registered name, shown as the heading in text views; `title` stays the short brand used on the building. */
+  full?: string;
   sections?: Section[];
 }
 
@@ -29,6 +33,8 @@ export interface Item extends Block {
   at: number;
   kicker: string;
   title: string;
+  /** The full registered name, shown as the heading in text views; `title` stays the short brand used on the building. */
+  full?: string;
   sections?: Section[];
   /** Rooms of a walkable building; the card follows the room you stand in. */
   zones?: Zone[];
@@ -56,6 +62,10 @@ export interface Content {
   role: string;
   location: string;
   intro: string;
+  links: { label: string; url: string }[];
+  focus: string[];
+  /** Guided tour stops: an item id and a one-line caption. */
+  tour: { item: string; caption: string }[];
   districts: District[];
   items: Item[];
 }

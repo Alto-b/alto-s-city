@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { content } from '../content';
 import type { Box } from './buildings';
 import { canvas, createCtx, cyl, FLOOR, FONT, furn, glow, lit, sphere, tex, unitBox, unitPlane } from './ctx';
 import { wall } from './home';
@@ -77,36 +78,41 @@ function buildGate(): { group: THREE.Group; boxes: Box[] } {
     boxes.push(around(x, z, 0.75, 0.75));
   }
   const beam = new THREE.Mesh(unitBox, pillar);
-  beam.scale.set(1.3, 1.5, z1 - z0 + 1.3);
+  beam.scale.set(1.3, 2.4, z1 - z0 + 1.3); // tall enough to hold the whole sign
   beam.position.set(x, 6.4, (z0 + z1) / 2);
   group.add(beam);
-  const trim = new THREE.Mesh(unitBox, glow(0x5eead4));
+  const trim = new THREE.Mesh(unitBox, glow(0xff6a2e));
   trim.scale.set(0.1, 0.1, z1 - z0 + 1.3);
-  trim.position.set(x + 0.68, 5.62, (z0 + z1) / 2);
+  trim.position.set(x + 0.68, 5.3, (z0 + z1) / 2); // along the bottom edge of the beam, clear of the sign
   group.add(trim);
   const [c, g] = canvas(1024, 192);
   g.fillStyle = '#0b0e1a';
   g.beginPath();
   g.roundRect(6, 6, 1012, 180, 30);
   g.fill();
-  g.strokeStyle = '#5eead4';
+  g.strokeStyle = '#ff6a2e';
   g.lineWidth = 6;
   g.stroke();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = '#5eead4';
+  g.shadowColor = '#ff6a2e';
   g.shadowBlur = 22;
-  g.fillStyle = '#e8fffb';
+  g.fillStyle = '#fff3ec';
   g.font = `800 92px ${FONT}`;
   g.fillText("ALTO'S CITY", 512, 78);
   g.shadowBlur = 0;
-  g.fillStyle = '#9fb3c8';
-  g.font = `500 38px ${FONT}`;
-  g.fillText('Walk around. Everything is a door.', 512, 148);
+  g.fillStyle = '#ffc9ae';
+  let tag = 38;
+  g.font = `500 ${tag}px ${FONT}`;
+  while (g.measureText(content.role).width > 940 && tag > 22) {
+    tag -= 2;
+    g.font = `500 ${tag}px ${FONT}`;
+  }
+  g.fillText(content.role, 512, 148);
   const sign = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ map: tex(c), transparent: true }));
   sign.scale.set(11, 11 * (192 / 1024), 1);
   sign.rotation.y = Math.PI / 2;
-  sign.position.set(x + 0.68, 6.4, (z0 + z1) / 2);
+  sign.position.set(x + 0.68, 6.55, (z0 + z1) / 2);
   group.add(sign);
   return { group, boxes };
 }

@@ -1,5 +1,6 @@
 import type { Item } from '../content';
 import { fillBlock } from './blocks';
+import { haptic } from '../util/haptics';
 import { h } from './dom';
 
 /**
@@ -30,7 +31,10 @@ export function createCard(root: HTMLElement) {
     setHint();
   };
   setHint();
-  pill.addEventListener('click', () => setOpen(!open));
+  pill.addEventListener('click', () => {
+    haptic(10);
+    setOpen(!open);
+  });
 
   return {
     /** The building the crosshair is on (or null): drives the pill. */
@@ -59,7 +63,7 @@ export function createCard(root: HTMLElement) {
       card.replaceChildren();
       card.scrollTop = 0;
       card.appendChild(h('div', 'card-kicker', item.kicker));
-      card.appendChild(h('h2', 'card-title', item.title));
+      card.appendChild(h('h2', 'card-title', item.full ?? item.title));
       const content = h('div', 'card-content');
       fillBlock(content, item);
 

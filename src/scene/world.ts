@@ -6,6 +6,7 @@ import { buildHome } from './home';
 import { boxToWorld, frameMatrix, LOOP_HALF, loopProgress, ROADS } from './layout';
 import { buildPark } from './park';
 import { buildBigGround, buildCornerPieces, buildRoadProps, buildRoadSurface } from './props';
+import { mergeStaticMeshes } from './merge';
 import { createPeople } from './people';
 import { createSky } from './sky';
 import { createTraffic } from './traffic';
@@ -21,6 +22,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 420);
   camera.position.set(0, EYE_HEIGHT, 0);
 
+  if (import.meta.env.DEV) (globalThis as unknown as { __scene: THREE.Scene }).__scene = scene;
   const sky = createSky(scene);
   const { items } = content;
   const boxes: Box[] = [];
@@ -48,14 +50,18 @@ export function createWorld(canvas: HTMLCanvasElement) {
     if (r.kind === 'virtual') continue;
     const f = frameOf(r.id);
     const spec = { length: r.length, loop: r.kind === 'loop', junction: r.junction, open: r.open };
-    f.add(buildRoadSurface(spec));
+    const surface = buildRoadSurface(spec);
+    mergeStaticMeshes(surface);
+    f.add(surface);
     const props = buildRoadProps(spec, bulbMat, seed++);
+    mergeStaticMeshes(props.group);
     f.add(props.group);
     boxes.push(...props.boxes.map((b) => boxToWorld(r, b)));
   }
 
   // Park (grass, fountain, café, gate) in world space.
   const park = buildPark(bulbMat);
+  mergeStaticMeshes(park.group);
   scene.add(park.group);
   boxes.push(...park.boxes);
 
@@ -65,6 +71,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const road = ROADS[item.road];
     const local: WindowInstance[] = [];
     const b = item.style === 'campus' ? buildCampus(item, i, local) : item.style === 'college' ? buildCollege(item, i, local) : item.style === 'home' ? buildHome(item) : buildBuilding(item, i, local);
+    mergeStaticMeshes(b.group);
     frameOf(road.id).add(b.group);
     const fm = frameMatrix(road);
     for (const w of local) windowInstances.push({ matrix: w.matrix.clone().premultiply(fm), lit: w.lit });
@@ -84,9 +91,10 @@ export function createWorld(canvas: HTMLCanvasElement) {
   const off = new THREE.Color(0x55432e);
   const on = new THREE.Color(0xffe2a0);
 
+  /** Size to the canvas's CSS box (it lives in the hero preview or fills the screen), falling back to the window. */
   function resize(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Wider FOV on portrait phones so the street still reads.
@@ -95,6 +103,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
   resize();
   window.addEventListener('resize', resize);
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
 
   const raycaster = new THREE.Raycaster();
   const centre = new THREE.Vector2(0, 0);
@@ -147,6 +156,15 @@ export function createWorld(canvas: HTMLCanvasElement) {
     gaze(maxDist: number): { index: number; distance: number } | null {
       raycaster.setFromCamera(centre, camera);
       return cast(maxDist);
+    },
+    /** GPU work for the last frame (for the stats panel). */
+    info() {
+      return {
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      };
     },
     /** Friendly local under the crosshair, within `maxDist`. */
     gazeNpc(maxDist: number) {

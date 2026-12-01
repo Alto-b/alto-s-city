@@ -22,7 +22,7 @@ export function createHud(root: HTMLElement, c: Content, onJump: (districtId: st
   root.appendChild(hud);
 
   const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const hint = h('div', 'hint', coarse ? 'Left thumb: move · right thumb: look' : 'WASD to move · mouse to look · Esc frees the cursor');
+  const hint = h('div', 'hint', coarse ? 'Left thumb: move · right thumb: look' : 'WASD move · Space jump · Ctrl crouch · M map · I stats');
   root.appendChild(hint);
 
   return {

@@ -194,7 +194,7 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
 
   // ---- Ambient walkers: the two loop sidewalks, the park path ring, campus + college paths ----
   const ringLen = (R: number) => new Path(roundedSquare(R, 3, true), true).len;
-  for (const [R, cw, count] of [[LOOP_HALF + 7.8, true, 5], [LOOP_HALF + 7.8, false, 4], [LOOP_HALF - 7.8, true, 3], [LOOP_HALF - 7.8, false, 3]] as [number, boolean, number][]) {
+  for (const [R, cw, count] of [[LOOP_HALF + 7.8, true, 4], [LOOP_HALF + 7.8, false, 3], [LOOP_HALF - 7.8, true, 2], [LOOP_HALF - 7.8, false, 2]] as [number, boolean, number][]) {
     const path = new Path(roundedSquare(R, 3, cw), true);
     for (let i = 0; i < count; i++) addWalker(path, (i / count) * path.len + rnd() * 6);
     void ringLen;
@@ -469,7 +469,7 @@ export function createPeople(scene: THREE.Scene, boxes: Box[], buildings: BuiltB
       const g = n.person.group;
       if (n.path) {
         // ambient walker
-        g.visible = !(n.night && night > 0.65);
+        g.visible = !(n.night && night > 0.65) && Math.hypot(g.position.x - px, g.position.z - pz) < 50; // far walkers aren't drawn
         if (!g.visible) {
           if (n.box) n.box.minX = n.box.maxX = 1e5;
           continue;

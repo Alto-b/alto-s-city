@@ -248,7 +248,7 @@ function renderStatic(buildings: BuiltBuilding[]): HTMLCanvasElement {
   g.fillStyle = '#e9c9a0';
   g.fillRect((CAFE_BOX.minX - X0) * PPM, (CAFE_BOX.minZ - Z0) * PPM, (CAFE_BOX.maxX - CAFE_BOX.minX) * PPM, (CAFE_BOX.maxZ - CAFE_BOX.minZ) * PPM);
   g.globalAlpha = 1;
-  g.fillStyle = '#5eead4';
+  g.fillStyle = '#ff8a5b';
   g.fillRect((GATE_X - 0.8 - X0) * PPM, (LOOP_HALF - 8 - Z0) * PPM, 1.6 * PPM, 16 * PPM);
   return c;
 }
@@ -354,7 +354,7 @@ export function createMinimap(root: HTMLElement, deps: MinimapDeps) {
     g.lineTo(0, s * 0.4);
     g.lineTo(-s * 0.7, s * 0.8);
     g.closePath();
-    g.fillStyle = '#5eead4';
+    g.fillStyle = '#ff8a5b';
     g.strokeStyle = '#06201c';
     g.lineWidth = 2;
     g.fill();

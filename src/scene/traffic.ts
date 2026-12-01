@@ -4,6 +4,7 @@ import { LOOP_HALF } from './layout';
 import { Path, roundedSquare, yawFor } from './paths';
 import { profile } from './carmodel';
 import { makePerson, randomLook } from './people';
+import { mergeStaticMeshes } from './merge';
 import { mulberry32 } from './rng';
 import { cyl, glow, lit, unitBox } from './ctx';
 
@@ -34,6 +35,7 @@ function add(g: THREE.Group, geo: THREE.BufferGeometry, m: THREE.Material, s: [n
 }
 function wheel(g: THREE.Group, x: number, z: number, r = WHEEL_R, w = 0.22): THREE.Object3D {
   const pivot = new THREE.Group();
+  pivot.userData.noMerge = true; // spins: keep it a separate mesh
   pivot.position.set(x, r, z);
   const m = new THREE.Mesh(cyl, dark);
   m.rotation.z = Math.PI / 2;
@@ -143,6 +145,7 @@ export function createTraffic(scene: THREE.Scene, boxes: Box[]) {
   const palette = [0xe85d75, 0x3a7bd5, 0xeeeeee, 0x2f9e6b, 0xf08a4b, 0x7a5cc9, 0x222831, 0xd9d9d9];
   const spawn = (lane: Path, kind: 'hatch' | 'sedan' | 'auto' | 'bike', s: number, base: number) => {
     const m = kind === 'auto' ? auto() : kind === 'bike' ? bike(palette[Math.floor(rnd() * palette.length)], rnd) : car(palette[Math.floor(rnd() * palette.length)], kind === 'sedan');
+    mergeStaticMeshes(m.group);
     root.add(m.group);
     const b: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
     boxes.push(b);
@@ -163,6 +166,7 @@ export function createTraffic(scene: THREE.Scene, boxes: Box[]) {
   function update(dt: number, px: number, pz: number): void {
     for (const v of vehicles) {
       const p = v.path.at(v.s);
+      v.group.visible = Math.hypot(p.x - px, p.z - pz) < 110; // far traffic isn't drawn
       // gap to the vehicle ahead in the same lane
       let gap = Infinity;
       let lead = 0;

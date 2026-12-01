@@ -1,4 +1,3 @@
-import './style.css';
 import { content, type Item, type Zone } from './content';
 import { FreeControls } from './controls/free';
 import type { Box } from './scene/buildings';
@@ -9,40 +8,22 @@ import { createCard } from './ui/card';
 import { h } from './ui/dom';
 import { createHud } from './ui/hud';
 import { createMinimap } from './ui/minimap';
-import { renderQuickView } from './ui/quick';
+import { createStats } from './ui/stats';
+import { createTour } from './ui/tour';
+import { haptic } from './util/haptics';
 
-type Mode = 'intro' | 'walk' | 'quick';
+/** The 3D city: lazy-loaded by main.ts. It lives in the hero preview (autopilot) and takes over the screen to walk. */
+export interface City {
+  /** Take over the screen and walk (needs a user gesture for mouse look). */
+  enter(): void;
+  /** Enter and start the guided tour. */
+  startTour(): void;
+  /** Tell the city whether its preview frame is on screen (it pauses when not). */
+  setPreviewVisible(v: boolean): void;
+}
+
+type Mode = 'walk' | 'quick';
 const setMode = (m: Mode) => (document.body.dataset.mode = m);
-let lastWalkMode: Mode = 'intro';
-
-const canvas = document.getElementById('c') as HTMLCanvasElement;
-const ui = document.getElementById('ui') as HTMLElement;
-const quick = document.getElementById('quick') as HTMLElement;
-
-function openQuick(): void {
-  if (document.pointerLockElement) document.exitPointerLock();
-  const cur = document.body.dataset.mode as Mode;
-  if (cur !== 'quick') lastWalkMode = cur;
-  setMode('quick');
-  window.scrollTo(0, 0);
-}
-
-let world: ReturnType<typeof createWorld> | null = null;
-try {
-  world = createWorld(canvas);
-} catch {
-  world = null;
-}
-
-renderQuickView(quick, content, () => setMode(world ? (lastWalkMode === 'intro' ? 'walk' : lastWalkMode) : 'quick'));
-
-if (!world) {
-  // No WebGL: the 2D view is the site.
-  setMode('quick');
-  quick.querySelector('.q-walk')?.remove();
-} else {
-  boot(world);
-}
 
 type View = { x: number; z: number; yaw: number; pitch: number; via: { x: number; z: number }[] };
 
@@ -104,7 +85,7 @@ function loopRoute(fx: number, fz: number, tx: number, tz: number): { x: number;
   return pts;
 }
 
-function boot(w: ReturnType<typeof createWorld>): void {
+function boot(w: ReturnType<typeof createWorld>, canvas: HTMLCanvasElement, ui: HTMLElement, slot: HTMLElement): City {
   const bounds: Box = { minX: MAP.x0 - 10, maxX: MAP.x1 + 10, minZ: MAP.z0 - 10, maxZ: MAP.z1 + 10 };
   const ctl = new FreeControls(canvas, ui, w.boxes, bounds);
   ctl.x = START.x;
@@ -135,25 +116,10 @@ function boot(w: ReturnType<typeof createWorld>): void {
     },
   });
 
-  // Intro overlay
-  const intro = h('section', 'intro');
-  intro.appendChild(h('div', 'intro-kicker', content.location));
-  intro.appendChild(h('h1', 'intro-title', content.name));
-  intro.appendChild(h('p', 'intro-role', content.role));
-  intro.appendChild(h('p', 'intro-text', content.intro));
-  const row = h('div', 'links');
-  const start = h('button', 'btn primary', 'Start walking');
-  start.type = 'button';
-  const skip = h('button', 'btn', 'Quick view');
-  skip.type = 'button';
-  row.append(start, skip);
-  intro.appendChild(row);
-  ui.appendChild(intro);
-
   const corner = h('div', 'corner');
-  const toggle = h('button', 'btn', 'Quick view');
+  const toggle = h('button', 'btn', '← Back to portfolio');
   toggle.type = 'button';
-  toggle.addEventListener('click', openQuick);
+  toggle.addEventListener('click', () => exit());
   corner.appendChild(toggle);
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   if (!coarse) {
@@ -168,17 +134,53 @@ function boot(w: ReturnType<typeof createWorld>): void {
     ui.appendChild(h('div', 'cross'));
   }
   ui.appendChild(corner);
-  skip.addEventListener('click', openQuick);
 
   let qualityFrames = -1;
   let qualityTime = 0;
-  start.addEventListener('click', () => {
+  let savedScroll = 0;
+  const previewRatio = 1;
+  const walkRatio = Math.min(window.devicePixelRatio, coarse ? 1.5 : 2);
+
+  function enter(): void {
+    if (document.body.dataset.mode === 'walk') return;
+    savedScroll = window.scrollY;
+    document.body.prepend(canvas); // out of the hero frame, into the full-screen layer
     setMode('walk');
+    ctl.x = START.x;
+    ctl.z = START.z;
+    ctl.yaw = START.yaw;
+    ctl.pitch = 0;
     ctl.enabled = true;
+    w.setPixelRatio(walkRatio);
     qualityFrames = 0;
-    if (!coarse) ctl.lockPointer(); // mouse look on by default on desktop (this click is the required gesture)
+    if (!coarse) ctl.lockPointer(); // mouse look on by default on desktop (the click that got us here is the gesture)
+    haptic(12);
+  }
+
+  function exit(): void {
+    if (document.body.dataset.mode !== 'walk') return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    tour.stop();
+    card.close();
+    ctl.enabled = false;
+    slot.prepend(canvas);
+    setMode('quick');
+    w.setPixelRatio(previewRatio);
+    window.scrollTo(0, savedScroll);
+  }
+
+  const tour = createTour(ui, content, {
+    go: (it) => {
+      glideToItem(it);
+      const v = viewFor(it);
+      return { x: v.x, z: v.z };
+    },
+    pos: () => ({ x: ctl.x, z: ctl.z }),
+    gliding: () => ctl.gliding,
+    lastInput: () => ctl.lastInput,
+    onStart: () => enter(),
   });
-  start.focus({ preventScroll: true });
+  const stats = createStats(ui, () => w.info());
 
   // Tap a building (phones) or click it under the crosshair (desktop, mouse locked) to be walked over to it.
   // On desktop with a free cursor, a click on the scene just re-captures the mouse.
@@ -189,6 +191,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
     }
     const idx = ctl.pointerLocked ? w.pick(0, 0) : w.pick((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     if (idx === null) return;
+    haptic(10);
     glideToItem(content.items[idx]);
   };
 
@@ -243,6 +246,28 @@ function boot(w: ReturnType<typeof createWorld>): void {
   };
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---- Hero preview: a slow autopilot stroll along the inner pavement, rendered at ~30 fps while on screen ----
+  let previewVisible = true;
+  let previewP = 0.3;
+  let lastPreview = 0;
+  const previewAt = (p: number) => {
+    const c = loopPoint(p);
+    const inset = 9;
+    return Math.abs(c.x) > Math.abs(c.z) ? { x: c.x - Math.sign(c.x) * inset, z: c.z } : { x: c.x, z: c.z - Math.sign(c.z) * inset };
+  };
+  function previewFrame(now: number): void {
+    if (!previewVisible || document.hidden || now - lastPreview < 33) return;
+    const dt = Math.min(0.1, (now - lastPreview) / 1000);
+    lastPreview = now;
+    if (!reduceMotion) previewP = (previewP + (dt * 3.2) / (8 * LOOP_HALF)) % 1;
+    const a = previewAt(previewP);
+    const b = previewAt(previewP + 0.004);
+    const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)) + 0.55 + Math.sin(now * 0.0004) * 0.16; // glance across the road at the buildings
+    w.update(a.x, a.z, yaw, 0.04, 0);
+    w.render();
+  }
+  w.setPixelRatio(previewRatio); // the preview doesn't need a sharp full-density render
+
   let last = performance.now();
   const frame = (now: number) => {
     requestAnimationFrame(frame);
@@ -250,6 +275,7 @@ function boot(w: ReturnType<typeof createWorld>): void {
     if (mode === 'quick') {
       ctl.enabled = false;
       last = now;
+      previewFrame(now);
       return;
     }
     if (mode === 'walk') ctl.enabled = true;
@@ -257,6 +283,8 @@ function boot(w: ReturnType<typeof createWorld>): void {
     last = now;
 
     ctl.update(dt);
+    tour.update(now);
+    stats.update(now);
     if (ctl.moved) hud.hideHint();
 
     // The pill follows the crosshair: the building under the screen centre, within range (it lingers a moment so it
@@ -316,4 +344,24 @@ function boot(w: ReturnType<typeof createWorld>): void {
     }
   };
   requestAnimationFrame(frame);
+
+  return {
+    enter,
+    startTour: () => tour.start(),
+    setPreviewVisible: (v) => {
+      previewVisible = v;
+    },
+  };
+}
+
+/** Create the city in `slot` (the hero preview frame). Returns null where WebGL isn't available. */
+export function startCity(canvas: HTMLCanvasElement, ui: HTMLElement, slot: HTMLElement): City | null {
+  let world: ReturnType<typeof createWorld> | null = null;
+  try {
+    world = createWorld(canvas);
+  } catch {
+    return null;
+  }
+  slot.prepend(canvas);
+  return boot(world, canvas, ui, slot);
 }

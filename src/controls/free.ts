@@ -1,5 +1,6 @@
 import type { Box } from '../scene/buildings';
 import { h } from '../ui/dom';
+import { haptic } from '../util/haptics';
 
 const RADIUS = 0.5;
 const WALK = 6;
@@ -26,6 +27,8 @@ export class FreeControls {
   private jumpV = 0;
   /** Ctrl held (or the touch toggle on): crouching. */
   private crouching = false;
+  /** performance.now() of the walker's last manual input (not set by glides). */
+  lastInput = 0;
   private crouchT = 0;
 
   private vx = 0;
@@ -84,6 +87,7 @@ export class FreeControls {
       }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
         this.keys.add(k);
+        this.lastInput = performance.now();
         this.glide = null;
         this.moved = true;
         e.preventDefault();
@@ -102,6 +106,7 @@ export class FreeControls {
       if (!this.enabled) return;
       e.preventDefault();
       this.wheel += e.deltaY * 0.03;
+      this.lastInput = performance.now();
       this.glide = null;
       this.moved = true;
     }, { passive: false });
@@ -115,6 +120,7 @@ export class FreeControls {
         this.stickEl.style.transform = `translate(${e.clientX - 55}px, ${e.clientY - 55}px)`;
         this.knobEl.style.transform = 'translate(0,0)';
         this.stickEl.classList.add('on');
+        this.lastInput = performance.now();
         this.glide = null;
         this.moved = true;
       } else if (!this.look) {
@@ -184,6 +190,7 @@ export class FreeControls {
   private turn(dyaw: number, dpitch: number): void {
     this.yaw -= dyaw;
     this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - dpitch));
+    this.lastInput = performance.now();
     this.glide = null;
     this.moved = true;
   }
@@ -194,11 +201,16 @@ export class FreeControls {
     this.moved = true;
   }
 
+  get gliding(): boolean {
+    return this.glide !== null;
+  }
+
   /** Hop (only from the ground). */
   jump(): void {
     if (!this.enabled || this.jumpY > 0 || this.jumpV > 0 || this.crouchT > 0.3) return;
     this.jumpV = JUMP_V;
     this.moved = true;
+    haptic(10);
   }
 
   update(dt: number): void {
