@@ -145,7 +145,7 @@ function textDecal(text: string, w: number, h: number, color: string): THREE.Mes
   g.fillStyle = color;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `700 ${c.height * 0.8}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  g.font = `700 ${c.height * 0.8}px Inter, "Inter Fallback", system-ui, sans-serif`;
   g.fillText(text, c.width / 2, c.height / 2 + 2);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -269,7 +269,7 @@ function skodaLetters(): THREE.MeshBasicMaterial {
     g.fillStyle = '#c9cdd6';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `700 ${h * 0.85}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    g.font = `700 ${h * 0.85}px Inter, "Inter Fallback", system-ui, sans-serif`;
     g.fillText('Š K O D A', w / 2, h / 2 + 2);
   }, 1024, 128);
 }
@@ -673,7 +673,7 @@ function swiftLetters(): THREE.MeshBasicMaterial {
     g.fillStyle = '#8d9199';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `italic 700 ${h * 0.8}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    g.font = `italic 700 ${h * 0.8}px Inter, "Inter Fallback", system-ui, sans-serif`;
     g.fillText('SWIFT', w / 2, h / 2 + 2);
   }, 512, 128);
 }
@@ -933,7 +933,7 @@ function tankGraphic(withText: boolean): THREE.MeshBasicMaterial {
   g.stroke();
   if (withText) {
     g.fillStyle = '#f2f2f4';
-    g.font = '800 44px system-ui, -apple-system, "Segoe UI", sans-serif';
+    g.font = '800 44px Inter, "Inter Fallback", system-ui, sans-serif';
     g.save();
     g.translate(120, 112);
     g.rotate(-0.15);
@@ -1102,7 +1102,7 @@ function forkLetters(): THREE.MeshBasicMaterial {
   c.height = 256;
   const g = c.getContext('2d')!;
   g.fillStyle = '#e8eaee';
-  g.font = '800 34px system-ui, -apple-system, "Segoe UI", sans-serif';
+  g.font = '800 34px Inter, "Inter Fallback", system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.translate(32, 128);

@@ -387,7 +387,7 @@ export function createMinimap(root: HTMLElement, deps: MinimapDeps) {
       const nx = SIZE + Math.sin(yaw) * (SIZE - 16);
       const ny = SIZE - Math.cos(yaw) * (SIZE - 16);
       mg.fillStyle = '#ffffff';
-      mg.font = '700 22px system-ui, sans-serif';
+      mg.font = '700 22px Inter, system-ui, sans-serif';
       mg.textAlign = 'center';
       mg.textBaseline = 'middle';
       mg.fillText('N', nx, ny);

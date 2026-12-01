@@ -526,7 +526,7 @@ export function buildGamer(ctx: Ctx): void {
   const [nc, ng] = canvas(256, 64);
   ng.textAlign = 'center';
   ng.textBaseline = 'middle';
-  ng.font = '800 40px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ng.font = '800 40px Inter, "Inter Fallback", system-ui, sans-serif';
   ng.shadowColor = '#ff3dd0';
   ng.shadowBlur = 14;
   ng.fillStyle = '#ffd6f5';

@@ -124,9 +124,9 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
   const walk = h('button', 'btn primary q-walk', 'Enter the city');
   walk.type = 'button';
   walk.addEventListener('click', handlers.enter);
-  const print = h('button', 'btn q-print', 'Save as PDF');
-  print.type = 'button';
-  print.addEventListener('click', () => window.print());
+  const print = h('a', 'btn q-print', 'Download résumé');
+  print.href = `${import.meta.env.BASE_URL}Alto-B-Puthethu-Resume.pdf`;
+  print.setAttribute('download', 'Alto-B-Puthethu-Resume.pdf');
   const actions = h('div', 'q-bar-actions');
   actions.append(walk, print);
   bar.append(brand, nav, actions);

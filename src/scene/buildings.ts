@@ -44,7 +44,7 @@ export interface WindowInstance {
   lit: boolean;
 }
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const FONT = 'Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif';
 
 function signTexture(item: Item): THREE.CanvasTexture {
   const c = document.createElement('canvas');

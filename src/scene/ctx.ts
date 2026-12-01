@@ -5,7 +5,7 @@ export const unitBox = new THREE.BoxGeometry(1, 1, 1);
 export const unitPlane = new THREE.PlaneGeometry(1, 1);
 export const cyl = new THREE.CylinderGeometry(1, 1, 1, 16);
 export const sphere = new THREE.SphereGeometry(1, 12, 8);
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+export const FONT = 'Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif';
 export const FLOOR = 0.12; // top of the floor slab
 export const HOME_H = 4.4; // house ceiling height (taller than the garage)
 

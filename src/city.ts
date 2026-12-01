@@ -355,7 +355,13 @@ function boot(w: ReturnType<typeof createWorld>, canvas: HTMLCanvasElement, ui: 
 }
 
 /** Create the city in `slot` (the hero preview frame). Returns null where WebGL isn't available. */
-export function startCity(canvas: HTMLCanvasElement, ui: HTMLElement, slot: HTMLElement): City | null {
+export async function startCity(canvas: HTMLCanvasElement, ui: HTMLElement, slot: HTMLElement): Promise<City | null> {
+  // Signs in the city are painted to canvases: make sure the font is ready first so they don't use the fallback.
+  try {
+    await Promise.all(['500', '600', '700', '800', '900'].map((w) => document.fonts.load(`${w} 24px Inter`)));
+  } catch {
+    /* fall back to the system font */
+  }
   let world: ReturnType<typeof createWorld> | null = null;
   try {
     world = createWorld(canvas);
