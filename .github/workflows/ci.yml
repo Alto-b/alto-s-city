@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Bundle budget (gzip)
+        run: |
+          total=$(find dist/assets -name '*.js' -exec gzip -c {} \; | wc -c)
+          echo "JS gzip total: $total bytes"
+          test "$total" -lt 262144 || (echo "JS budget exceeded (256 KiB gzip)" && exit 1)
