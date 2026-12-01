@@ -3,8 +3,8 @@ import { h } from '../ui/dom';
 import { haptic } from '../util/haptics';
 
 const RADIUS = 0.5;
-const WALK = 6;
-const SPRINT = 12;
+const WALK = 8; // brisk: the city is compact, but it is still a lot of walking
+const SPRINT = 16;
 const JUMP_V = 6.4; // m/s take-off: about a 0.9 m hop
 const GRAVITY = 22;
 const CROUCH_DROP = 0.7; // how far the eyes drop when crouching
@@ -248,8 +248,13 @@ export class FreeControls {
     const f = 1 - Math.exp(-dt * 10);
     this.vx += (wantX - this.vx) * f;
     this.vz += (wantZ - this.vz) * f;
-    this.x += this.vx * dt;
-    this.z += this.vz * dt;
+    // move in small sub-steps, colliding after each, so fast movement can't skip through thin walls
+    const steps = Math.max(1, Math.ceil(dt / 0.016));
+    for (let i = 0; i < steps; i++) {
+      this.x += (this.vx * dt) / steps;
+      this.z += (this.vz * dt) / steps;
+      this.collide();
+    }
 
     if (this.wheel !== 0) {
       const step = this.wheel * (1 - Math.exp(-dt * 10));

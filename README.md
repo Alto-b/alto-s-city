@@ -70,7 +70,7 @@ public/apps/<app-slug>/1.png   (up to 4 per app, portrait phone screenshots)
 
 Slugs: `word-bombs`, `codefascia`, `english-mastery`, `medilink`. They cycle automatically every few seconds.
 
-## Résumé PDF
+## Resume PDF
 
 `public/Alto-B-Puthethu-Resume.pdf` is generated from `src/content.json` (one A4 page, selectable text). Regenerate it after
 changing the content: `npm run resume` (needs Chrome; set `CHROME_PATH` if it is not in the default macOS location).
@@ -82,7 +82,7 @@ npm run dev         # local dev server
 npm run typecheck   # tsc --noEmit
 npm test            # unit tests (paths, layout maths)
 npm run build       # type-check + production build
-npm run resume      # rebuild the résumé PDF from the content
+npm run resume      # rebuild the resume PDF from the content
 ```
 
 ## Deploying

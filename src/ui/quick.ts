@@ -1,12 +1,11 @@
-import type { Block, Content, Item } from '../content';
-import { fillBlock } from './blocks';
+import type { Block, Content, Item, Section } from '../content';
 import { h, link } from './dom';
 
 const ORDER: { id: string; label: string; districts: string[] }[] = [
   { id: 'experience', label: 'Experience', districts: ['codefascia', 'experience'] },
   { id: 'projects', label: 'Projects', districts: ['projects'] },
-  { id: 'city', label: 'The city', districts: [] },
   { id: 'skills', label: 'Skills', districts: ['skills'] },
+  { id: 'city', label: 'The city', districts: [] },
   { id: 'education', label: 'Education', districts: ['education'] },
   { id: 'about', label: 'Beyond code', districts: ['home'] },
 ];
@@ -35,64 +34,125 @@ function avatar(cls: string): HTMLElement {
   return wrap;
 }
 
-const chips = (list: string[], cls = 'q-chip') => {
-  const row = h('div', 'q-chips');
-  list.forEach((t) => row.appendChild(h('span', cls, t)));
+/** A tiny dusk skyline in SVG, a nod to the 3D city; deterministic so it never shifts between visits. */
+function skyline(): string {
+  let seed = 11;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const W = 1000;
+  const H = 170;
+  let x = -10;
+  let bld = '';
+  let win = '';
+  while (x < W) {
+    const w = 38 + Math.floor(rnd() * 70);
+    const bh = 34 + Math.floor(rnd() * 96);
+    const y = H - 26 - bh;
+    bld += `<rect x="${x}" y="${y}" width="${w}" height="${bh + 4}" fill="#1b1230"/>`;
+    for (let wy = y + 10; wy < H - 36; wy += 14) for (let wx = x + 8; wx < x + w - 8; wx += 12) if (rnd() > 0.55) win += `<rect x="${wx}" y="${wy}" width="5" height="7" rx="1" fill="#ffc86b" opacity="${(0.55 + rnd() * 0.4).toFixed(2)}"/>`;
+    x += w + 4 + Math.floor(rnd() * 8);
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A skyline at dusk" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1b4a"/><stop offset="0.55" stop-color="#8a3f7c"/><stop offset="1" stop-color="#ff9a5e"/></linearGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#dusk)"/>${bld}${win}
+  <rect y="${H - 26}" width="${W}" height="26" fill="#0f0a1c"/>
+  <path d="M0 ${H - 13} H${W}" stroke="#c9b68a" stroke-width="2" stroke-dasharray="16 14" opacity="0.8"/></svg>`;
+}
+
+/** App screenshots, if you have added them as public/apps/<slug>/1.png … 4.png: shown in phone frames; nothing appears otherwise. */
+function screenshots(title: string): HTMLElement {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const strip = h('div', 'q-shots');
+  strip.hidden = true;
+  for (let n = 1; n <= 4; n++) {
+    const img = new Image();
+    img.alt = `${title} screenshot ${n}`;
+    img.loading = 'lazy';
+    img.addEventListener('load', () => {
+      const frame = h('span', 'q-phone');
+      frame.appendChild(img);
+      strip.appendChild(frame);
+      strip.hidden = false;
+    });
+    img.src = `${import.meta.env.BASE_URL}apps/${slug}/${n}.png`;
+  }
+  return strip;
+}
+
+const textLine = (k: string | undefined, v: string): HTMLElement => {
+  const row = h('div', 'q-line');
+  if (k) row.appendChild(h('span', 'q-k', k));
+  row.appendChild(h('span', 'q-v', v));
   return row;
 };
 
-/** Plain-text bullets like "State management: GetX, Bloc, Provider" become a labelled row of chips. */
-function bulletList(parent: HTMLElement, bullets: string[]): void {
-  const ul = h('div', 'q-rows');
-  for (const b of bullets) {
-    const [label, rest] = b.split(/:\s(.+)/);
-    const row = h('div', 'q-row');
-    if (rest) {
-      row.appendChild(h('span', 'q-row-label', label));
-      row.appendChild(chips(rest.split(/\s*[,·]\s*/)));
-    } else if (/ · |, /.test(b)) row.appendChild(chips(b.split(/\s*(?: · |, )\s*/)));
-    else row.appendChild(h('span', 'q-row-text', b));
-    ul.appendChild(row);
-  }
-  parent.appendChild(ul);
+/** "State management: GetX · Bloc · Provider" -> a label and a plain comma-separated line. */
+function labelled(b: string): HTMLElement {
+  const [label, rest] = b.split(/:\s(.+)/);
+  return rest ? textLine(label, rest.split(/\s*·\s*/).join(', ')) : textLine(undefined, b);
 }
 
-function timelineEntry(it: Item): HTMLElement {
+function entry(it: Item): HTMLElement {
   const m = parseMeta(it.meta);
-  const art = h('article', 'q-job');
-  art.appendChild(h('span', 'q-dot'));
-  const head = h('div', 'q-job-head');
-  const left = h('div');
-  left.appendChild(h('h3', undefined, it.full ?? it.title));
-  if (m.role) left.appendChild(h('div', 'q-job-role', [m.role, m.type].filter(Boolean).join(' · ')));
-  head.appendChild(left);
-  const right = h('div', 'q-job-when');
-  if (m.dates) right.appendChild(h('span', 'q-when', m.dates));
-  if (m.place) right.appendChild(h('span', 'q-place', m.place));
-  head.appendChild(right);
-  art.appendChild(head);
-  it.body.forEach((p) => art.appendChild(h('p', 'q-body', p)));
-  if (it.tags) art.appendChild(chips(it.tags));
+  const art = h('article', 'q-entry');
+  const when = h('div', 'q-when');
+  when.appendChild(h('div', 'q-when-dates', m.dates ?? ''));
+  if (m.place) when.appendChild(h('div', 'q-when-place', m.place));
+  const body = h('div', 'q-entry-body');
+  body.appendChild(h('h3', undefined, it.full ?? it.title));
+  const role = [m.role, m.type].filter(Boolean).join(' · ');
+  if (role) body.appendChild(h('div', 'q-role-line', role));
+  it.body.forEach((p) => body.appendChild(h('p', undefined, p)));
+  art.append(when, body);
   return art;
 }
 
-function card(title: string, b: Block, cls = 'q-card'): HTMLElement {
-  const el = h('article', cls);
-  el.appendChild(h('h3', undefined, title));
-  fillBlock(el, b);
+function project(p: Section): HTMLElement {
+  const art = h('article', 'q-project');
+  const head = h('div', 'q-project-head');
+  head.appendChild(h('h3', undefined, p.title));
+  art.appendChild(head);
+  p.body.forEach((t) => art.appendChild(h('p', 'q-lead-sm', t)));
+  // the tech as one plain line (no arrows, no chips)
+  const tech = p.stack?.length ? p.stack.map((l) => l.tech) : p.tags ?? [];
+  if (tech.length) {
+    const built = h('p', 'q-built');
+    built.append(h('span', 'q-built-k', 'Built with'), h('span', undefined, [...new Set(tech.flatMap((t) => t.split(' · ')))].join(', ')));
+    art.appendChild(built);
+  }
+  if (p.bullets?.length) art.appendChild(h('p', 'q-feat', p.bullets.join(' · ')));
+  if (p.story) {
+    const st = h('div', 'q-story');
+    const part = (label: string, text?: string) => {
+      if (!text) return;
+      const para = h('p');
+      para.append(h('strong', undefined, `${label} `), text);
+      st.appendChild(para);
+    };
+    part('The problem.', p.story.problem);
+    part('What I did.', p.story.approach);
+    part('How it went.', p.story.outcome);
+    art.appendChild(st);
+  }
+  art.appendChild(screenshots(p.title));
+  if (p.links?.length) {
+    const row = h('div', 'q-inline-links');
+    p.links.forEach((l) => row.appendChild(link(`${l.label} ↗`, l.url, 'q-link')));
+    art.appendChild(row);
+  }
+  return art;
+}
+
+function skillGroup(g: Section): HTMLElement {
+  const el = h('div', 'q-skill');
+  el.appendChild(h('h3', undefined, g.title));
+  (g.bullets ?? []).forEach((b) => el.appendChild(labelled(b)));
+  if (g.tags?.length) el.appendChild(textLine(undefined, g.tags.join(', ')));
   return el;
 }
 
-function skillGroup(title: string, b: Block): HTMLElement {
-  const el = h('article', 'q-card q-skill');
-  el.appendChild(h('h3', undefined, title));
-  b.body.forEach((p) => el.appendChild(h('p', 'q-muted', p)));
-  if (b.tags) el.appendChild(chips(b.tags));
-  if (b.bullets) bulletList(el, b.bullets);
-  return el;
-}
-
-/** The scannable 2D version of the portfolio: also the no-WebGL fallback and the accessible/SEO copy. */
 export interface PageHandlers {
   enter(): void;
   tour(): void;
@@ -105,6 +165,9 @@ export interface Page {
   setCity(state: 'loading' | 'ready' | 'none'): void;
 }
 
+const plain = (b: Block): string => b.body[0] ?? '';
+
+/** The portfolio page: also the no-WebGL fallback and the accessible/SEO copy. */
 export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHandlers): Page {
   const wrap = h('div', 'q-wrap');
 
@@ -121,18 +184,15 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
     nav.appendChild(a);
     return a;
   });
-  const walk = h('button', 'btn primary q-walk', 'Enter the city');
-  walk.type = 'button';
-  walk.addEventListener('click', handlers.enter);
-  const print = h('a', 'btn q-print', 'Download résumé');
-  print.href = `${import.meta.env.BASE_URL}Alto-B-Puthethu-Resume.pdf`;
-  print.setAttribute('download', 'Alto-B-Puthethu-Resume.pdf');
+  const cv = h('a', 'btn q-print', 'Download resume');
+  cv.href = `${import.meta.env.BASE_URL}Alto-B-Puthethu-Resume.pdf`;
+  cv.setAttribute('download', 'Alto-B-Puthethu-Resume.pdf');
   const actions = h('div', 'q-bar-actions');
-  actions.append(walk, print);
+  actions.append(cv);
   bar.append(brand, nav, actions);
   wrap.appendChild(bar);
 
-  // ---- Hero: text on the left, a live 3D preview of the city on the right ----
+  // ---- Hero ----
   const hero = h('section', 'q-hero');
   hero.id = 'q-top';
   const text = h('div', 'q-hero-text');
@@ -143,9 +203,15 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
   text.appendChild(h('h1', undefined, c.name));
   text.appendChild(h('p', 'q-role', c.role));
   text.appendChild(h('p', 'q-intro', c.intro));
-  text.appendChild(chips(c.focus, 'q-chip q-chip-hot'));
+  const founder = c.items.find((i) => i.id === 'codefascia-co');
+  const latest = c.items.filter((i) => i.district === 'experience').at(-1);
+  const now: string[] = [];
+  if (founder) now.push(`Founder of ${founder.title} since ${(parseMeta(founder.meta).dates ?? '').split(' – ')[0]}.`);
+  if (latest) now.push(`Most recently ${parseMeta(latest.meta).role} at ${latest.full ?? latest.title}.`);
+  if (now.length) text.appendChild(h('p', 'q-now', now.join(' ')));
+  text.appendChild(h('p', 'q-focus', c.focus.join(' · ')));
   const links = h('div', 'q-links');
-  c.links.forEach((l, i) => links.appendChild(link(l.label, l.url, i === 0 ? 'btn primary' : 'btn')));
+  c.links.forEach((l) => links.appendChild(link(l.label, l.url, 'q-link')));
   text.appendChild(links);
 
   const preview = h('div', 'q-preview');
@@ -153,9 +219,8 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
   const overlay = h('button', 'q-preview-cta');
   overlay.type = 'button';
   overlay.setAttribute('aria-label', 'Enter the 3D city');
-  const cta = h('span', 'q-preview-btn', 'Enter the city');
   const hint = h('span', 'q-preview-hint', 'Loading the 3D city…');
-  overlay.append(cta, hint);
+  overlay.append(h('span', 'q-preview-btn', 'Enter the city'), hint);
   overlay.addEventListener('click', handlers.enter);
   preview.append(slot, overlay);
   const live = h('div', 'q-preview-tag');
@@ -164,91 +229,64 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
   hero.append(text, preview);
   wrap.appendChild(hero);
 
-  const strip = h('dl', 'q-strip');
-  const founder = c.items.find((i) => i.id === 'codefascia-co');
-  const latest = c.items.filter((i) => i.district === 'experience').at(-1);
-  const facts: [string, string][] = [
-    ['Role', c.role.split(' · ')[0]],
-    ['Platforms', c.role.split(' · ').slice(1).join(' · ')],
-    ['Based in', c.location],
-    ...(founder ? ([['Founder', `${founder.title} · ${parseMeta(founder.meta).dates ?? ''}`]] as [string, string][]) : []),
-    ...(latest ? ([['Latest role', `${latest.title} · ${parseMeta(latest.meta).role ?? ''}`]] as [string, string][]) : []),
-  ];
-  for (const [k, v] of facts) {
-    if (!v) continue;
-    const cell = h('div', 'q-fact');
-    cell.append(h('dt', undefined, k), h('dd', undefined, v));
-    strip.appendChild(cell);
-  }
-  wrap.appendChild(strip);
-
-  // ---- Sections ----
+  // ---- Sections: a narrow heading column and a wide content column ----
   const sections: HTMLElement[] = [];
   for (const s of ORDER) {
     const sec = h('section', 'q-section');
     sec.id = `q-${s.id}`;
     sec.appendChild(h('h2', undefined, s.label));
+    const body = h('div', 'q-section-body');
     const items = s.districts.flatMap((d) => c.items.filter((i) => i.district === d));
-    if (s.id === 'city') {
-      sec.appendChild(h('p', 'q-lead', 'This portfolio is also a small 3D city built entirely in code: each building is a chapter of my work. Walk it, or let it show you around.'));
-      const grid = h('div', 'q-grid q-grid-3');
-      const mk = (title: string, text: string, label: string, fn: () => void) => {
-        const el = h('article', 'q-card');
-        el.append(h('h3', undefined, title), h('p', 'q-muted', text));
-        const b = h('button', 'btn', label);
-        b.type = 'button';
-        b.addEventListener('click', fn);
-        el.appendChild(b);
-        return el;
-      };
-      grid.append(
-        mk('Walk it', 'WASD and mouse on desktop, a thumbstick on phones. Point at any building for the details.', 'Enter the city', handlers.enter),
-        mk('60-second tour', 'A guided walk through school, jobs, projects and skills with a caption at each stop.', 'Take the tour', handlers.tour),
-        mk('Under the hood', 'Procedural geometry, instanced meshes, merged draw calls and a gzip-budgeted bundle. Press I in the city for live stats.', 'See it run', handlers.enter),
-      );
-      sec.appendChild(grid);
-    } else if (s.id === 'experience') {
-      const tl = h('div', 'q-timeline');
-      // newest first: the founder role (present) then the jobs by their listed order reversed
+    if (s.id === 'experience') {
       const ongoing = items.filter((i) => /Present/.test(i.meta ?? ''));
       const past = items.filter((i) => !/Present/.test(i.meta ?? '')).reverse(); // content lists oldest first
-      [...ongoing, ...past].forEach((it) => tl.appendChild(timelineEntry(it)));
-      sec.appendChild(tl);
+      [...ongoing, ...past].forEach((it) => body.appendChild(entry(it)));
     } else if (s.id === 'projects') {
       for (const it of items) {
-        it.body.forEach((p) => sec.appendChild(h('p', 'q-lead', p.replace(/\s*Pick one below\.?/, ''))));
-        const grid = h('div', 'q-grid');
-        (it.sections ?? []).forEach((p) => grid.appendChild(card(p.title, p)));
-        sec.appendChild(grid);
+        it.body.forEach((t) => body.appendChild(h('p', 'q-lead', t.replace(/\s*Pick one below\.?/, ''))));
+        (it.sections ?? []).forEach((p) => body.appendChild(project(p)));
       }
     } else if (s.id === 'skills') {
       for (const it of items) {
-        it.body.forEach((p) => sec.appendChild(h('p', 'q-lead', p.replace(/\s*Pick a tab\.?/, ''))));
-        const grid = h('div', 'q-grid q-grid-skills');
-        (it.sections ?? []).forEach((g) => grid.appendChild(skillGroup(g.title, g)));
-        sec.appendChild(grid);
+        it.body.forEach((t) => body.appendChild(h('p', 'q-lead', t.replace(/\s*Pick a tab\.?/, ''))));
+        const list = h('div', 'q-skills');
+        (it.sections ?? []).forEach((g) => list.appendChild(skillGroup(g)));
+        body.appendChild(list);
       }
+    } else if (s.id === 'city') {
+      body.appendChild(h('p', 'q-lead', 'This portfolio is also a small 3D city built entirely in code, and each building is a chapter of my work. Walk it yourself, or let it show you around.'));
+      const row = h('div', 'q-inline-links');
+      const mk = (label: string, fn: () => void) => {
+        const b = h('button', 'q-link q-link-btn', label);
+        b.type = 'button';
+        b.addEventListener('click', fn);
+        return b;
+      };
+      row.append(mk('Walk the city →', handlers.enter), mk('Take the 60-second tour →', handlers.tour));
+      body.appendChild(row);
     } else if (s.id === 'education') {
-      items.forEach((it) => sec.appendChild(card(it.title, { ...it, body: it.body })));
+      items.forEach((it) => body.appendChild(entry(it)));
     } else {
       for (const it of items) {
-        it.body.forEach((p) => sec.appendChild(h('p', 'q-lead', p)));
-        if (it.bullets) sec.appendChild(chips(it.bullets));
-        const grid = h('div', 'q-grid');
-        (it.zones ?? []).forEach((z) => grid.appendChild(card(z.title, { body: z.body, bullets: z.bullets, tags: z.tags, links: z.links })));
-        sec.appendChild(grid);
+        it.body.forEach((t) => body.appendChild(h('p', 'q-lead', t)));
+        (it.zones ?? []).forEach((z) => body.appendChild(textLine(z.title, plain(z))));
       }
     }
+    sec.appendChild(body);
     sections.push(sec);
     wrap.appendChild(sec);
   }
 
+  // ---- Footer: the skyline, then the ways to reach me ----
   const foot = h('footer', 'q-foot');
-  foot.appendChild(h('div', 'q-foot-title', "Let's talk"));
+  const sky = h('div', 'q-skyline');
+  sky.innerHTML = skyline();
+  foot.appendChild(sky);
+  foot.appendChild(h('h2', undefined, "Let's talk"));
   const fl = h('div', 'q-links');
-  c.links.forEach((l, i) => fl.appendChild(link(l.label, l.url, i === 0 ? 'btn primary' : 'btn')));
+  c.links.forEach((l) => fl.appendChild(link(l.label, l.url, l.label === 'Email' ? 'btn primary' : 'q-link')));
   foot.appendChild(fl);
-  foot.appendChild(h('p', 'q-muted', `${c.name} · ${c.role}`));
+  foot.appendChild(h('p', 'q-muted', `${c.name} · ${c.role} · ${c.location}`));
   wrap.appendChild(foot);
   root.replaceChildren(wrap);
 
@@ -259,7 +297,7 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
       overlay.classList.toggle('none', state === 'none');
       hint.textContent = state === 'ready' ? 'Click to walk around' : state === 'none' ? '3D is not available on this device' : 'Loading the 3D city…';
       overlay.disabled = state === 'none';
-      document.querySelectorAll<HTMLButtonElement>('.q-walk, .q-grid-3 .btn').forEach((b) => (b.disabled = state === 'none'));
+      document.querySelectorAll<HTMLElement>('.q-walk, .q-link-btn').forEach((b) => ((b as HTMLButtonElement).disabled = state === 'none'));
       wrap.classList.toggle('q-no3d', state === 'none');
     },
   };
@@ -268,10 +306,6 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
   // One photo at a time: the top bar only shows the small one once the big hero portrait has scrolled away.
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([e]) => bar.classList.toggle('mini', !e.isIntersecting), { threshold: 0 }).observe(heroAvatar);
-  }
-
-  // highlight the section in view
-  if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) if (e.isIntersecting) navLinks.forEach((a, i) => a.classList.toggle('on', sections[i] === e.target));

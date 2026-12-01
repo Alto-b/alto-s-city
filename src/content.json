@@ -294,12 +294,9 @@
           "body": [
             "Production Android and iOS apps, built cross-platform."
           ],
-          "tags": [
-            "Flutter",
-            "Dart",
-            "Android",
-            "iOS",
-            "Xcode"
+          "bullets": [
+            "Framework: Flutter · Dart",
+            "Platforms: Android · iOS"
           ]
         },
         {
@@ -308,9 +305,18 @@
             "Scalable, testable app structure."
           ],
           "bullets": [
-            "State management: GetX, Bloc, Provider",
-            "Clean Architecture, Domain-Driven Design, SOLID principles",
-            "Offline-first application design"
+            "State management: GetX · Bloc · Provider",
+            "Architecture: Clean Architecture · Domain-Driven Design · SOLID"
+          ]
+        },
+        {
+          "title": "Performance & Reliability",
+          "body": [
+            "Apps that start fast, keep working without a connection, and stay in sync."
+          ],
+          "bullets": [
+            "Speed: Startup performance · Caching",
+            "Offline: Offline functionality · Offline sync · Offline-first design"
           ]
         },
         {
@@ -319,10 +325,23 @@
             "Services I build against, and where the data lives."
           ],
           "bullets": [
-            "Firebase · REST APIs · FastAPI",
+            "Services: Firebase · REST APIs · FastAPI",
+            "Networking: Dio · Interceptors · http · WebSockets",
             "Local storage: Hive · SQLite",
             "Databases: MySQL",
             "Cloud: Amazon AWS"
+          ]
+        },
+        {
+          "title": "Integrations & Security",
+          "body": [
+            "The platform features users rely on, and keeping their data safe."
+          ],
+          "bullets": [
+            "Platform: Push notifications · Deep links",
+            "Payment SDKs: Razorpay · Cashfree",
+            "Security: Secure storage · Certificate pinning · Obfuscation",
+            "Localisation: Multi-language · LTR · RTL"
           ]
         },
         {
@@ -330,16 +349,9 @@
           "body": [
             "Where it started, and what I still reach for."
           ],
-          "tags": [
-            "Dart",
-            "C",
-            "C++",
-            "JavaScript",
-            "HTML5",
-            "CSS3",
-            "PHP",
-            "Bootstrap",
-            "jQuery"
+          "bullets": [
+            "Languages: Dart · C · C++ · JavaScript · PHP",
+            "Web: HTML5 · CSS3 · Bootstrap · jQuery"
           ]
         },
         {
@@ -350,20 +362,31 @@
           "bullets": [
             "Version control: GitHub · Bitbucket",
             "Planning: Jira",
-            "Editors: VS Code · Xcode · Visual Studio · PyCharm · NetBeans",
-            "AI assistants: ChatGPT · Google Gemini"
+            "Editors: VS Code · Cursor · Xcode · Visual Studio · PyCharm · NetBeans",
+            "AI assistants: Claude · Claude Code · ChatGPT · Google Gemini"
+          ]
+        },
+        {
+          "title": "Release & Insights",
+          "body": [
+            "Getting apps into users' hands, and seeing how they behave once they are there."
+          ],
+          "bullets": [
+            "CI/CD: GitHub Actions",
+            "Feature control: Firebase Remote Config · Feature flags · A/B testing",
+            "Store listings: Play Store · App Store",
+            "Crash reporting: Firebase Crashlytics",
+            "Analytics: Mixpanel · PostHog · Microsoft Clarity"
           ]
         },
         {
           "title": "Design",
           "body": [
-            "Enough design to turn a mockup into a good screen."
+            "Enough design to turn a mockup into a good screen, including animated UI with Rive."
           ],
-          "tags": [
-            "Figma",
-            "Canva",
-            "Dribbble",
-            "Unsplash"
+          "bullets": [
+            "Design tools: Figma · Rive · Canva",
+            "Inspiration & assets: Dribbble · Unsplash"
           ]
         }
       ]
@@ -493,6 +516,10 @@
     {
       "label": "GitHub",
       "url": "https://github.com/Alto-b"
+    },
+    {
+      "label": "Medium",
+      "url": "https://medium.com/@altob282"
     },
     {
       "label": "Email",

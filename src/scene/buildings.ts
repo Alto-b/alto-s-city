@@ -4,8 +4,8 @@ import { mulberry32 } from './rng';
 
 export const STREET_HALF = 9.5; // distance from street centre to building fronts
 export const BUILDING_DEPTH = 13;
-export const EDU_ROAD_LENGTH = 36; // the Education road ends at the college gate
-export const CAMPUS_X0 = 54;
+export const EDU_ROAD_LENGTH = 30; // the Education road ends at the college gate
+export const CAMPUS_X0 = 30;
 /** The CodeFascia compound beyond the gate: how deep (along the branch road) and how wide (each side of its axis). */
 export const CAMPUS_DEPTH = 110;
 export const CAMPUS_HALF_W = 48; // where the campus branch road ends and the plaza begins
@@ -274,9 +274,12 @@ function skillStrip(label: string, chips: [string, string, string][]): THREE.Can
 const SKILL_ROWS: { label: string; chips: [string, string, string][] }[] = [
   { label: 'MOBILE', chips: [['FLUTTER', '#02569b', '#fff'], ['DART', '#0175c2', '#fff'], ['ANDROID', '#3ddc84', '#06260f'], ['iOS', '#6b7280', '#fff'], ['XCODE', '#147efb', '#fff']] },
   { label: 'STATE & ARCHITECTURE', chips: [['GETX', '#8a2be2', '#fff'], ['BLOC', '#3b82f6', '#fff'], ['PROVIDER', '#4a86e8', '#fff'], ['CLEAN ARCHITECTURE', '#2f3542', '#fff'], ['DDD', '#4b5363', '#fff'], ['SOLID', '#6cb33f', '#fff']] },
-  { label: 'BACKEND & DATA', chips: [['FIREBASE', '#ffca28', '#2a1f00'], ['REST API', '#e5e7eb', '#111'], ['FASTAPI', '#009688', '#fff'], ['HIVE', '#f5c242', '#2a1f00'], ['SQLITE', '#0b6a9b', '#fff'], ['MYSQL', '#00758f', '#fff'], ['AWS', '#ff9900', '#1b1100']] },
-  { label: 'WORKFLOW', chips: [['GITHUB', '#24292f', '#fff'], ['BITBUCKET', '#0052cc', '#fff'], ['JIRA', '#2684ff', '#fff'], ['VS CODE', '#007acc', '#fff'], ['VISUAL STUDIO', '#5c2d91', '#fff']] },
-  { label: 'DESIGN & AI', chips: [['FIGMA', '#f24e1e', '#fff'], ['CANVA', '#00c4cc', '#04282b'], ['DRIBBBLE', '#ea4c89', '#fff'], ['CHATGPT', '#10a37f', '#fff'], ['GEMINI', '#8e75f0', '#fff']] },
+  { label: 'BACKEND & DATA', chips: [['FIREBASE', '#ffca28', '#2a1f00'], ['REST API', '#e5e7eb', '#111'], ['FASTAPI', '#009688', '#fff'], ['HIVE', '#f5c242', '#2a1f00'], ['SQLITE', '#0b6a9b', '#fff'], ['DIO', '#00b4ab', '#042a28'], ['WEBSOCKETS', '#7c4dff', '#fff'], ['MYSQL', '#00758f', '#fff'], ['AWS', '#ff9900', '#1b1100']] },
+  { label: 'WORKFLOW', chips: [['GITHUB', '#24292f', '#fff'], ['BITBUCKET', '#0052cc', '#fff'], ['JIRA', '#2684ff', '#fff'], ['VS CODE', '#007acc', '#fff'], ['CURSOR', '#26272b', '#fff'], ['VISUAL STUDIO', '#5c2d91', '#fff']] },
+  { label: 'PERFORMANCE', chips: [['STARTUP SPEED', '#e8435a', '#fff'], ['CACHING', '#ff9a3d', '#2a1600'], ['OFFLINE-FIRST', '#2d86c4', '#fff'], ['OFFLINE SYNC', '#3b8a52', '#fff']] },
+  { label: 'INTEGRATIONS & SECURITY', chips: [['PUSH', '#ff6f91', '#2b0a14'], ['DEEP LINKS', '#8e75f0', '#fff'], ['RAZORPAY', '#0c2451', '#fff'], ['CASHFREE', '#00c389', '#032a1d'], ['SECURE STORAGE', '#4b5363', '#fff'], ['CERT PINNING', '#2f3542', '#fff'], ['OBFUSCATION', '#1c1f26', '#fff'], ['LTR · RTL', '#f2b84b', '#2a1f00']] },
+  { label: 'RELEASE & INSIGHTS', chips: [['GITHUB ACTIONS', '#2088ff', '#fff'], ['REMOTE CONFIG', '#ffa611', '#2a1900'], ['FEATURE FLAGS', '#5fbf8a', '#06260f'], ['A/B TESTS', '#e86fa8', '#fff'], ['PLAY STORE', '#01875f', '#fff'], ['APP STORE', '#0d84ff', '#fff'], ['CRASHLYTICS', '#ffa611', '#2a1900'], ['MIXPANEL', '#7856ff', '#fff'], ['POSTHOG', '#f9bd2b', '#2a1f00'], ['CLARITY', '#0078d4', '#fff']] },
+  { label: 'DESIGN & AI', chips: [['FIGMA', '#f24e1e', '#fff'], ['RIVE', '#1d1d1d', '#fff'], ['CANVA', '#00c4cc', '#04282b'], ['DRIBBBLE', '#ea4c89', '#fff'], ['CLAUDE', '#d97757', '#fff'], ['CLAUDE CODE', '#bd5d3a', '#fff'], ['CHATGPT', '#10a37f', '#fff'], ['GEMINI', '#8e75f0', '#fff']] },
 ];
 
 /**
@@ -617,7 +620,7 @@ export function createBuilding(spec: Spec): { group: THREE.Group; box: Box } {
     }
     // LED ticker wall across the middle floors: rows of big skill chips scrolling like a market board
     const wallW = Math.min(W - 3, 10);
-    const rowH = 1.25;
+    const rowH = 1.05;
     const wallH = rowH * SKILL_ROWS.length + 0.3;
     const wallY = 10.2;
     const back = new THREE.Mesh(unitPlane, new THREE.MeshBasicMaterial({ color: 0x03080d }));

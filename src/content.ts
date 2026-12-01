@@ -2,6 +2,8 @@ import raw from './content.json';
 
 export interface Block {
   meta?: string;
+  /** Optional short case study in your own words (problem, approach, outcome): shown on the page when present. */
+  story?: { problem?: string; approach?: string; outcome?: string };
   /** A layered stack diagram (UI → state → data), drawn from the project's listed technologies. */
   stack?: { layer: string; tech: string }[];
   body: string[];

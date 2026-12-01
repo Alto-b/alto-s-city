@@ -34,8 +34,7 @@ const job = (j) => {
 
 const projects = item('projects').sections.map((p) => {
   const stack = (p.stack || []).map((l) => l.tech).join(' · ');
-  return `<div class="proj"><div class="row"><h3>${esc(p.title)}</h3><span class="when">${esc(p.meta || stack)}</span></div>
-  ${p.meta && stack ? `<div class="sub">${esc(stack)}</div>` : ''}
+  return `<div class="proj"><div class="row"><h3>${esc(p.title)}</h3><span class="when">${esc(stack)}</span></div>
   ${p.body.map((b) => `<p>${esc(b)}</p>`).join('')}
   ${p.bullets ? `<p class="feat">${p.bullets.map(esc).join(' · ')}</p>` : ''}
   ${p.links ? `<div class="sub">${p.links.map((l) => esc(show(l.url))).join(' · ')}</div>` : ''}</div>`;
@@ -51,9 +50,9 @@ const eduM = parse(edu.meta);
 
 const html = `<!doctype html><meta charset="utf-8"><style>
 @font-face { font-family: Inter; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format('woff2'); }
-@page { size: A4; margin: 10mm 13mm; }
+@page { size: A4; margin: 9mm 12mm; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #fff; font: 9pt/1.36 Inter, sans-serif; color: #1b1f26; }
+body { margin: 0; background: #fff; font: 8.7pt/1.32 Inter, sans-serif; color: #1b1f26; }
 h1 { font-size: 22pt; margin: 0; letter-spacing: -0.02em; }
 .role { color: #c93a08; font-weight: 600; font-size: 11pt; margin: 2px 0 6px; }
 .contact { color: #4a5362; font-size: 9pt; }
@@ -70,8 +69,8 @@ p { margin: 3px 0; }
 .tags span { font-size: 8pt; padding: 1px 7px; border: 1px solid #d9dde4; border-radius: 99px; color: #3a4250; }
 ul { margin: 3px 0 3px 16px; padding: 0; }
 li { margin: 1px 0; }
-.skill { display: flex; gap: 10px; margin: 3px 0; break-inside: avoid; }
-.k { width: 120px; flex: none; font-weight: 600; }
+.skill { display: flex; gap: 10px; margin: 2px 0; break-inside: avoid; }
+.k { width: 130px; flex: none; font-weight: 600; }
 .v { color: #2b313b; }
 .summary { margin: 8px 0 0; color: #2b313b; }
 </style>
