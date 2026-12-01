@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { makeSway } from './sway';
+import { registerWater } from './water';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Item } from '../content';
 import { CAMPUS_DEPTH, CAMPUS_HALF_W, CAMPUS_ROAD_HALF, CAMPUS_X0, campusSignTexture, createBuilding, logoTexture, type Box, type BuiltBuilding, type Spec, type WindowInstance } from './buildings';
@@ -353,6 +355,7 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
   }
   const poolWater = new THREE.MeshBasicMaterial({ color: 0x2a7fc4 });
   put(unitBox, poolWater, [7.2, 0.04, 38.8], 55, 0.3, 0); // water surface, below the rim top
+  registerWater(poolWater, [2, 9]);
   for (let i = 0; i < 8; i++) for (const sgn of [-1, 1]) put(sphere, glow(0x9fe8ff), [0.12, 0.03, 0.12], 55 + sgn * 1.4, 0.325, -16.8 + i * 4.8); // lights floating on the water
   put(unitBox, wood, [10.6, 0.22, 4], 55, 0.5, 0); // footbridge deck
   for (const dir of [1, -1]) {
@@ -725,8 +728,8 @@ export function buildCampus(item: Item, index: number, windows: WindowInstance[]
     trees.push({ u, v, s: 0.9 + rnd() * 0.7, round: rnd() < 0.55 });
   }
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 1.7, 6), new THREE.MeshLambertMaterial({ color: 0x4a3626 }), trees.length);
-  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 3.6, 7), new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), trees.length);
-  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1.6, 9, 7), new THREE.MeshLambertMaterial({ color: 0x3b8a52 }), trees.length);
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 3.6, 7), makeSway(new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), 0.08), trees.length);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1.6, 9, 7), makeSway(new THREE.MeshLambertMaterial({ color: 0x3b8a52 }), 0.09), trees.length);
   const q = new THREE.Quaternion();
   const tm = new THREE.Matrix4();
   trees.forEach((t, i) => {

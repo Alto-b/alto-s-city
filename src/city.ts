@@ -3,6 +3,7 @@ import { FreeControls } from './controls/free';
 import type { Box } from './scene/buildings';
 import { CAMPUS_X0, EDU_ROAD_LENGTH, STREET_HALF } from './scene/buildings';
 import { LOOP_HALF, loopProgress, MAP, ROADS, START, toWorld } from './scene/layout';
+import { initialQuality, type Quality } from './scene/quality';
 import { createWorld } from './scene/world';
 import { createCard } from './ui/card';
 import { h } from './ui/dom';
@@ -135,6 +136,10 @@ function boot(w: ReturnType<typeof createWorld>, canvas: HTMLCanvasElement, ui: 
   }
   ui.appendChild(corner);
 
+  const q0 = initialQuality();
+  let level: Quality = q0.level;
+  let slowFrames = 0;
+  let slowTime = 0;
   let qualityFrames = -1;
   let qualityTime = 0;
   let savedScroll = 0;
@@ -152,6 +157,9 @@ function boot(w: ReturnType<typeof createWorld>, canvas: HTMLCanvasElement, ui: 
     ctl.pitch = 0;
     ctl.enabled = true;
     w.setPixelRatio(walkRatio);
+    w.setQuality(level);
+    slowFrames = 0;
+    slowTime = 0;
     qualityFrames = 0;
     if (!coarse) ctl.lockPointer(); // mouse look on by default on desktop (the click that got us here is the gesture)
     haptic(12);
@@ -166,6 +174,7 @@ function boot(w: ReturnType<typeof createWorld>, canvas: HTMLCanvasElement, ui: 
     slot.prepend(canvas);
     setMode('quick');
     w.setPixelRatio(previewRatio);
+    w.setQuality('low');
     window.scrollTo(0, savedScroll);
   }
 
@@ -336,7 +345,21 @@ function boot(w: ReturnType<typeof createWorld>, canvas: HTMLCanvasElement, ui: 
     }
     hud.update(progress, near && near.d < 0.07 ? near.id : null);
 
-    // Adaptive quality: if the first seconds of walking are slow, drop the pixel ratio.
+    // Adaptive quality: every ~2 s of walking, if frames are slow, step the effects down (bloom, then shadows).
+    if (!q0.forced && level !== 'low') {
+      slowFrames++;
+      slowTime += dt;
+      if (slowFrames >= 90) {
+        if (slowTime / slowFrames > 0.03) {
+          level = level === 'high' ? 'medium' : 'low';
+          w.setQuality(level);
+        }
+        slowFrames = 0;
+        slowTime = 0;
+      }
+    }
+
+    // Adaptive pixel ratio: if the first seconds of walking are slow, drop it.
     if (qualityFrames >= 0 && qualityFrames < 90) {
       qualityFrames++;
       qualityTime += dt;

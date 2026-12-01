@@ -38,24 +38,48 @@ uniform vec3 uHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uNight;
+uniform float uTime;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5;
+  float v = 0.0;
+  for (int k = 0; k < 4; k++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
 void main() {
   vec3 d = normalize(vDir);
   float h = clamp(d.y, 0.0, 1.0);
   vec3 col = mix(uHorizon, uTop, pow(h, 0.55));
   float s = max(dot(d, normalize(uSunDir)), 0.0);
   col += uSunColor * (pow(s, 700.0) * 2.2 + pow(s, 14.0) * 0.35) * (1.0 - uNight);
+  // soft clouds on a plane overhead, drifting slowly; lit by the sunset at the horizon, dim blue at night
+  vec2 cuv = d.xz / (d.y + 0.28) * 1.15 + vec2(uTime * 0.006, uTime * 0.002);
+  float cl = smoothstep(0.5, 0.82, fbm(cuv)) * smoothstep(0.03, 0.3, d.y);
+  vec3 cloudLit = mix(uHorizon, vec3(1.0), 0.45) * (1.0 - uNight * 0.75) + vec3(0.05, 0.07, 0.14) * uNight;
+  col = mix(col, cloudLit, cl * 0.62);
   vec2 uv = vec2(atan(d.x, d.z), d.y) * 140.0;
   vec2 id = floor(uv);
   vec2 f = fract(uv) - 0.5;
   float star = step(0.987, hash(id)) * smoothstep(0.28, 0.0, length(f)) * smoothstep(0.08, 0.4, d.y) * uNight;
-  col += vec3(star) * (0.5 + 0.5 * hash(id + 3.0));
+  col += vec3(star) * (0.5 + 0.5 * hash(id + 3.0)) * (1.0 - cl);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
 export interface SkyState {
   night: number;
+  horizon: THREE.Color;
+  key: THREE.DirectionalLight;
 }
 
 export function createSky(scene: THREE.Scene) {
@@ -65,6 +89,7 @@ export function createSky(scene: THREE.Scene) {
     uSunDir: { value: new THREE.Vector3(0.25, 0.07, -1) },
     uSunColor: { value: new THREE.Color(0xffc48a) },
     uNight: { value: 0 },
+    uTime: { value: 0 },
   };
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(400, 32, 16),
@@ -107,9 +132,10 @@ export function createSky(scene: THREE.Scene) {
     key.intensity = l(k0.keyI, k1.keyI);
     uniforms.uNight.value = l(k0.night, k1.night);
     uniforms.uSunDir.value.y = l(k0.sunY, k1.sunY);
+    uniforms.uTime.value = performance.now() / 1000;
     mesh.position.copy(camPos);
-    return { night: uniforms.uNight.value };
+    return { night: uniforms.uNight.value, horizon: uniforms.uHorizon.value, key };
   }
 
-  return { update, fog };
+  return { update, fog, key };
 }

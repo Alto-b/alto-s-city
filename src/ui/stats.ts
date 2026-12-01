@@ -5,6 +5,7 @@ export interface RenderInfo {
   triangles: number;
   geometries: number;
   textures: number;
+  quality: string;
 }
 
 /** "Under the hood" panel (press I): frame rate, GPU work and shipped JS size. */
@@ -57,6 +58,7 @@ export function createStats(root: HTMLElement, info: () => RenderInfo) {
         `triangles    ${(i.triangles / 1000).toFixed(1)}k\n` +
         `geometries   ${i.geometries}\n` +
         `textures     ${i.textures}\n` +
+        `effects      ${i.quality}\n` +
         `JS shipped   ${jsKb()}\n` +
         `pixel ratio  ${window.devicePixelRatio.toFixed(1)}`;
       worst = 0;

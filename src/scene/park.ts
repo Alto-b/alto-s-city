@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeSway } from './sway';
 import { content } from '../content';
 import type { Box } from './buildings';
 import { canvas, createCtx, cyl, FLOOR, FONT, furn, glow, lit, sphere, tex, unitBox, unitPlane } from './ctx';
@@ -350,6 +351,8 @@ function buildCafe(): { group: THREE.Group; boxes: Box[] } {
   ]);
   const mural = ctx.add(unitPlane, new THREE.MeshBasicMaterial({ map: cafeMural() }), [11.4, 3.28, 1], [0, 0.12 + 1.64, -4.53]);
   mural.rotation.y = Math.PI; // faces out of the back wall
+  ctx.add(cyl, dark, [0.14, 0.7, 0.14], [-3.5, H + 0.6, -2.5]); // vent pipe (the steam rises from it)
+  ctx.add(cyl, steel, [0.2, 0.08, 0.2], [-3.5, H + 0.98, -2.5]);
   // Roof, striped awning, neon sign.
   ctx.add(unitBox, lit(0x3a2a22, 0.4), [12.8, 0.3, 10.2], [0, H + 0.15, 0.4]);
   const awning = ctx.add(unitBox, stripedMat('#f4efe6', '#2a8f86'), [12.6, 0.08, 2.0], [0, 3.1, 5.4]);
@@ -478,10 +481,6 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   for (let i = 0; i < ARCS; i++) streams.push({ ang: (i / ARCS) * Math.PI * 2, range: reach * (i % 2 ? 0.62 : 0.9), rise: i % 2 ? 1.1 : 1.6, speed: 0.55, phase: i * 0.13, r: 0.034 });
   const PLUME = 6;
   for (let i = 0; i < PLUME; i++) streams.push({ ang: (i / PLUME) * Math.PI * 2 + 0.4, range: 0.5 + (i % 3) * 0.25, rise: 2.4 + (i % 2) * 0.5, speed: 0.7, phase: i * 0.21, r: 0.045 });
-  const SEGS = 16;
-  const streaks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xe4f6ff, transparent: true, opacity: 0.78, depthWrite: false }), streams.length * SEGS);
-  streaks.frustumCulled = false;
-  group.add(streaks);
   const splashes = new THREE.InstancedMesh(new THREE.RingGeometry(0.85, 1, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }), ARCS);
   splashes.frustumCulled = false;
   group.add(splashes);
@@ -489,35 +488,129 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
   const dm = new THREE.Matrix4();
   const dq = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const sc = new THREE.Vector3();
-  const mid = new THREE.Vector3();
   const pt = (st: Stream, u: number, out: THREE.Vector3): THREE.Vector3 => {
     const d = st.range * u;
     const y = NOZ_Y + st.rise * 4 * u * (1 - u) - (NOZ_Y - WATER_Y) * u;
     return out.set(Math.cos(st.ang) * d, y, Math.sin(st.ang) * d);
   };
-  function animate(t: number): void {
-    waterTex.rotation = t * 0.12;
-    let n = 0;
-    for (const st of streams) {
-      for (let j = 0; j < SEGS; j++) {
-        const u0 = (t * st.speed * 0.5 + st.phase + j / SEGS) % 1;
-        const u1 = Math.min(1, u0 + 1.5 / SEGS);
-        pt(st, u0, a);
-        pt(st, u1, b);
-        dir.subVectors(b, a);
-        const len = dir.length();
-        dq.setFromUnitVectors(up, dir.divideScalar(len || 1));
-        mid.addVectors(a, b).multiplyScalar(0.5);
-        const thin = st.r * (1 + u0 * 0.5); // streams widen slightly as they break up
-        sc.set(thin, len, thin);
-        streaks.setMatrixAt(n++, dm.compose(mid, dq, sc));
+  // Each stream is one smooth tube along its trajectory (thick at the nozzle, tapering, breaking into drops near the
+  // basin). The flow is animated in the shader (bright pulses travelling down the stream, a slight sway), so there are
+  // no separate segments to see, plus a spray of droplets thrown off the top of the plume.
+  const TN = 30;
+  const TR = 7;
+  const tpos: number[] = [];
+  const tuv: number[] = [];
+  const tph: number[] = [];
+  const tidx: number[] = [];
+  const tc = new THREE.Vector3();
+  const tc2 = new THREE.Vector3();
+  const tT = new THREE.Vector3();
+  const tN = new THREE.Vector3();
+  const tB = new THREE.Vector3();
+  streams.forEach((st, si) => {
+    const base = tpos.length / 3;
+    for (let k = 0; k <= TN; k++) {
+      const u = k / TN;
+      pt(st, Math.min(u, 0.99), tc);
+      pt(st, Math.min(u + 0.012, 1), tc2);
+      tT.subVectors(tc2, tc).normalize();
+      tN.crossVectors(tT, up);
+      if (tN.lengthSq() < 1e-6) tN.set(1, 0, 0);
+      tN.normalize();
+      tB.crossVectors(tT, tN).normalize();
+      pt(st, u, tc);
+      const rad = st.r * 1.7 * (1.25 - 0.55 * u) * (u < 0.05 ? 0.4 + (u / 0.05) * 0.6 : 1);
+      for (let r = 0; r <= TR; r++) {
+        const ang = (r / TR) * Math.PI * 2;
+        const cs = Math.cos(ang);
+        const sn = Math.sin(ang);
+        tpos.push(tc.x + (tN.x * cs + tB.x * sn) * rad, tc.y + (tN.y * cs + tB.y * sn) * rad, tc.z + (tN.z * cs + tB.z * sn) * rad);
+        tuv.push(u, r / TR);
+        tph.push(si * 0.137);
       }
     }
-    streaks.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < TN; k++) {
+      for (let r = 0; r < TR; r++) {
+        const i0 = base + k * (TR + 1) + r;
+        tidx.push(i0, i0 + TR + 1, i0 + 1, i0 + 1, i0 + TR + 1, i0 + TR + 2);
+      }
+    }
+  });
+  const tubeGeo = new THREE.BufferGeometry();
+  tubeGeo.setAttribute('position', new THREE.Float32BufferAttribute(tpos, 3));
+  tubeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tuv, 2));
+  tubeGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(tph, 1));
+  tubeGeo.setIndex(tidx);
+  const flowU = { uTime: { value: 0 }, uTint: { value: new THREE.Color(0xbfe0f6) } };
+  const flowMat = new THREE.ShaderMaterial({
+    uniforms: flowU,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      attribute float aPhase;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vPh;
+      void main() {
+        vUv = uv;
+        vPh = aPhase;
+        vec3 p = position;
+        float s = sin(uv.x * 13.0 - uTime * 4.0 + aPhase * 40.0) * 0.012 * uv.x;
+        p.x += s;
+        p.z += cos(uv.x * 11.0 - uTime * 3.4 + aPhase * 25.0) * 0.012 * uv.x;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uTint;
+      varying vec2 vUv;
+      varying float vPh;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        float u = vUv.x;
+        float flow = 0.5 + 0.5 * sin(u * 24.0 - uTime * 8.0 + vPh * 40.0);
+        float broke = smoothstep(0.74, 1.0, u);
+        float n = hash(vec2(floor(u * 52.0 - uTime * 11.0), floor(vPh * 97.0)));
+        float alpha = 0.5 + 0.3 * flow;
+        alpha *= mix(1.0, step(0.4, n), broke);
+        alpha *= smoothstep(0.0, 0.04, u);
+        float across = abs(vUv.y * 2.0 - 1.0);
+        float edge = 1.0 - pow(across, 2.5);
+        vec3 col = uTint * (0.8 + 0.4 * flow) + vec3(0.35) * (1.0 - across) * flow;
+        gl_FragColor = vec4(col, alpha * edge);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const tube = new THREE.Mesh(tubeGeo, flowMat);
+  tube.frustumCulled = false;
+  group.add(tube);
+
+  // droplets thrown from the top of the plume, falling back into the basin
+  const SPRAY = 56;
+  const spray = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 4), new THREE.MeshBasicMaterial({ color: 0xd6ecfa, transparent: true, opacity: 0.8, depthWrite: false }), SPRAY);
+  spray.frustumCulled = false;
+  group.add(spray);
+  const apexY = NOZ_Y + 3.0;
+  const hash1 = (i: number, k: number) => {
+    const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  function animate(t: number): void {
+    waterTex.rotation = t * 0.12;
+    flowU.uTime.value = t;
+    for (let i = 0; i < SPRAY; i++) {
+      const life = 1.5;
+      const tau = ((t / life + i / SPRAY) % 1) * life;
+      const ang = hash1(i, 1) * Math.PI * 2;
+      const sp = 0.5 + hash1(i, 2) * 1.0;
+      const y = apexY + 0.5 * tau * (0.6 + hash1(i, 3)) - 4.6 * tau * tau;
+      const r = 0.045 + hash1(i, 4) * 0.035;
+      const live = y > WATER_Y + 0.02;
+      const k = live ? r : 0;
+      spray.setMatrixAt(i, dm.compose(new THREE.Vector3(Math.cos(ang) * sp * tau, Math.max(y, WATER_Y), Math.sin(ang) * sp * tau), dq, new THREE.Vector3(k, k, k)));
+    }
+    spray.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < ARCS; i++) {
       const st = streams[i];
       const k = (t * 0.9 + i * 0.37) % 1;
@@ -577,8 +670,8 @@ export function buildPark(bulbMat: THREE.MeshBasicMaterial): { group: THREE.Grou
     spots.push({ x, z, s: 0.9 + rnd() * 0.7, round: rnd() < 0.45 });
   }
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 5), new THREE.MeshLambertMaterial({ color: 0x4a3626 }), spots.length);
-  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), spots.length);
-  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0x3b8a52 }), spots.length);
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3, 3.4, 6), makeSway(new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), 0.08), spots.length);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1.5, 8, 6), makeSway(new THREE.MeshLambertMaterial({ color: 0x3b8a52 }), 0.09), spots.length);
   const q = new THREE.Quaternion();
   spots.forEach((p, i) => {
     const sc = new THREE.Vector3(p.s, p.s, p.s);

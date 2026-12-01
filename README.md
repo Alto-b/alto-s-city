@@ -48,6 +48,11 @@ Key decisions (and why):
 
 - JS is split into an app chunk and a long-cached `three` chunk. CI fails the build if gzipped JS exceeds 256 KiB.
 - Press `I` in the city for live fps, draw calls, triangle count, geometry/texture counts and shipped JS size.
+- Visual effects scale with the device ("effects" line in the `I` panel): **high** = soft sun shadows that follow you + a night-time
+  bloom (separate lazy chunk); **medium** = shadows; **low** = neither (phones, slow GPUs, the hero preview). It starts at high on
+  desktop, low on touch devices, and steps down by itself if frames are slow. Force a level with `?quality=low|medium|high`.
+- Ambient life is cheap by design: tree sway is a vertex-shader tweak on already-instanced trees, birds and steam are single
+  instanced meshes, clouds are procedural in the sky shader, and water takes its colour from the sky.
 - Pixel ratio is capped (1.5 on touch devices) and drops to 1 automatically if the first seconds are slow.
 
 ## Content

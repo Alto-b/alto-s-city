@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeSway } from './sway';
 import type { Box } from './buildings';
 import { carBodyGeometry } from './carmodel';
 import { mulberry32 } from './rng';
@@ -126,7 +127,7 @@ export function buildRoadProps(
     }
   }
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 1.4, 5), new THREE.MeshLambertMaterial({ color: 0x4a3626 }), trees.length);
-  const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 3, 6), new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), trees.length);
+  const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 3, 6), makeSway(new THREE.MeshLambertMaterial({ color: 0x2f6a58 }), 0.07), trees.length);
   const q = new THREE.Quaternion();
   trees.forEach((p, i) => {
     trunk.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, 0.9, p.z), q, new THREE.Vector3(p.s, p.s, p.s)));
