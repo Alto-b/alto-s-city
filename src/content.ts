@@ -66,6 +66,8 @@ export interface Content {
   intro: string;
   links: { label: string; url: string }[];
   focus: string[];
+  /** The personal 'Beyond code' section on the page: short first-person paragraphs. */
+  beyond?: string[];
   /** Guided tour stops: an item id and a one-line caption. */
   tour: { item: string; caption: string }[];
   districts: District[];

@@ -5,7 +5,6 @@ const ORDER: { id: string; label: string; districts: string[] }[] = [
   { id: 'experience', label: 'Experience', districts: ['codefascia', 'experience'] },
   { id: 'projects', label: 'Projects', districts: ['projects'] },
   { id: 'skills', label: 'Skills', districts: ['skills'] },
-  { id: 'city', label: 'The city', districts: [] },
   { id: 'education', label: 'Education', districts: ['education'] },
   { id: 'about', label: 'Beyond code', districts: ['home'] },
 ];
@@ -32,33 +31,6 @@ function avatar(cls: string): HTMLElement {
   });
   img.src = `${import.meta.env.BASE_URL}photo.webp`;
   return wrap;
-}
-
-/** A tiny dusk skyline in SVG, a nod to the 3D city; deterministic so it never shifts between visits. */
-function skyline(): string {
-  let seed = 11;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  const W = 1000;
-  const H = 170;
-  let x = -10;
-  let bld = '';
-  let win = '';
-  while (x < W) {
-    const w = 38 + Math.floor(rnd() * 70);
-    const bh = 34 + Math.floor(rnd() * 96);
-    const y = H - 26 - bh;
-    bld += `<rect x="${x}" y="${y}" width="${w}" height="${bh + 4}" fill="#1b1230"/>`;
-    for (let wy = y + 10; wy < H - 36; wy += 14) for (let wx = x + 8; wx < x + w - 8; wx += 12) if (rnd() > 0.55) win += `<rect x="${wx}" y="${wy}" width="5" height="7" rx="1" fill="#ffc86b" opacity="${(0.55 + rnd() * 0.4).toFixed(2)}"/>`;
-    x += w + 4 + Math.floor(rnd() * 8);
-  }
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A skyline at dusk" xmlns="http://www.w3.org/2000/svg">
-  <defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1b4a"/><stop offset="0.55" stop-color="#8a3f7c"/><stop offset="1" stop-color="#ff9a5e"/></linearGradient></defs>
-  <rect width="${W}" height="${H}" fill="url(#dusk)"/>${bld}${win}
-  <rect y="${H - 26}" width="${W}" height="26" fill="#0f0a1c"/>
-  <path d="M0 ${H - 13} H${W}" stroke="#c9b68a" stroke-width="2" stroke-dasharray="16 14" opacity="0.8"/></svg>`;
 }
 
 /** App screenshots, if you have added them as public/apps/<slug>/1.png … 4.png: shown in phone frames; nothing appears otherwise. */
@@ -212,6 +184,10 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
   text.appendChild(facts);
   const links = h('div', 'q-links');
   c.links.forEach((l) => links.appendChild(link(l.label, l.url, 'q-link')));
+  const tourBtn = h('button', 'q-link q-link-btn', '60-second tour');
+  tourBtn.type = 'button';
+  tourBtn.addEventListener('click', handlers.tour);
+  links.appendChild(tourBtn);
   text.appendChild(links);
 
   const preview = h('div', 'q-preview');
@@ -253,19 +229,10 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
         (it.sections ?? []).forEach((g) => list.appendChild(skillGroup(g)));
         body.appendChild(list);
       }
-    } else if (s.id === 'city') {
-      body.appendChild(h('p', 'q-lead', 'This portfolio is also a small 3D city built entirely in code, and each building is a chapter of my work. Walk it yourself, or let it show you around.'));
-      const row = h('div', 'q-inline-links');
-      const mk = (label: string, fn: () => void) => {
-        const b = h('button', 'q-link q-link-btn', label);
-        b.type = 'button';
-        b.addEventListener('click', fn);
-        return b;
-      };
-      row.append(mk('Walk the city →', handlers.enter), mk('Take the 60-second tour →', handlers.tour));
-      body.appendChild(row);
     } else if (s.id === 'education') {
       items.forEach((it) => body.appendChild(entry(it)));
+    } else if (s.id === 'about' && c.beyond?.length) {
+      c.beyond.forEach((t, i) => body.appendChild(h('p', i === 0 ? 'q-lead' : 'q-muted', t)));
     } else {
       for (const it of items) {
         it.body.forEach((t) => body.appendChild(h('p', 'q-lead', t)));
@@ -277,11 +244,19 @@ export function renderQuickView(root: HTMLElement, c: Content, handlers: PageHan
     wrap.appendChild(sec);
   }
 
-  // ---- Footer: the skyline, then the ways to reach me ----
+  // ---- Footer: a real shot of the city (opens it), then the ways to reach me ----
   const foot = h('footer', 'q-foot');
-  const sky = h('div', 'q-skyline');
-  sky.innerHTML = skyline();
-  foot.appendChild(sky);
+  const banner = h('button', 'q-banner q-walk');
+  banner.type = 'button';
+  banner.setAttribute('aria-label', 'Explore the 3D city');
+  const shot = document.createElement('img');
+  shot.src = `${import.meta.env.BASE_URL}city-banner.webp`;
+  shot.alt = '';
+  shot.loading = 'lazy';
+  shot.decoding = 'async';
+  banner.append(shot, h('span', 'q-banner-cta', 'Explore my city'));
+  banner.addEventListener('click', handlers.enter);
+  foot.appendChild(banner);
   foot.appendChild(h('h2', undefined, "Let's talk"));
   const fl = h('div', 'q-links');
   c.links.forEach((l) => fl.appendChild(link(l.label, l.url, l.label === 'Email' ? 'btn primary' : 'q-link')));

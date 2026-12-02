@@ -377,8 +377,6 @@ body:not([data-mode='walk']) .stats { display: none; }
 .q-v { color: var(--ink-2); }
 
 .q-foot { margin-top: 1rem; padding: 0 0 4rem; }
-.q-skyline { border-radius: 16px; overflow: hidden; height: 150px; margin-bottom: 2.2rem; }
-.q-skyline svg { display: block; width: 100%; height: 100%; }
 .q-foot h2 { font-size: 1.9rem; margin: 0 0 0.4rem; letter-spacing: -0.02em; }
 .q-no3d .q-walk, .q-no3d .q-preview-cta { display: none; }
 
@@ -511,3 +509,12 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .q-head { gap: 1.7rem; }
 .q-head h1 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); margin-bottom: 0.3rem; }
 .q-head .q-role { font-size: 0.95rem; }
+
+/* footer banner: a real frame of the 3D city, opens it on click; the pill is the secondary CTA */
+.q-banner { position: relative; display: block; width: 100%; height: 190px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; cursor: pointer; margin-bottom: 2.2rem; background: #1b1230; }
+.q-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; transition: transform 0.5s ease; }
+.q-banner:hover img { transform: scale(1.03); }
+.q-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(8, 6, 20, 0.6)); pointer-events: none; }
+.q-banner-cta { position: absolute; z-index: 1; left: 1.2rem; bottom: 1.1rem; padding: 0.5rem 1.1rem; border-radius: 999px; background: #fff; color: var(--ink); font-size: 0.875rem; font-weight: 500; }
+.q-banner:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 640px) { .q-banner { height: 150px; } }
